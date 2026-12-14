@@ -1,0 +1,99 @@
+# Self-hosted whistleblowing portal
+
+[Svenska](README.md) · **English** · [Hosting](docs/HOSTING.en.md) · [Security](docs/SECURITY.en.md) · [MIT license](LICENSE)
+
+Use this project to evaluate how your organization could receive and follow up on reports of misconduct. Reporters can submit a report without an account or email address. A case number and access code let them return to read replies and provide more information.
+
+> [!WARNING]
+> **Prototype for fictional data only.** Use an isolated test environment. The portal has had no independent security review and cannot guarantee anonymity. Do not accept real reports.
+
+## What can I do?
+
+| Role | Available today |
+| --- | --- |
+| Reporter | Write a report or request a conversation. Check the status and reply to questions in a case thread. |
+| Case handler | Review reports, send replies, see planning dates and change the status to open, under investigation, resolved or closed. |
+| Operator | Run the portal on your computer or server, set the organization name and back up the local SQLite database and encryption key separately. |
+
+Each installation supports **one organization, one channel and one handler key**. The interface is in Swedish. The steps below use the Swedish labels you will see on screen. Running the portal requires no cloud account.
+
+| Reporter submitting a report | Handler following up |
+| --- | --- |
+| [![Submission form with a fictional purchasing concern](docs/images/rapport.png)](docs/images/rapport.png) | [![Same case under investigation with a follow-up question](docs/images/handlaggning.png)](docs/images/handlaggning.png) |
+
+Select either screenshot to enlarge it.
+
+## Get started locally
+
+If someone has already set up a test instance, ask them for its address and go to [Try a case](#3-try-a-case).
+
+### 1. Get the code
+
+You need Git, Docker with Compose v2, OpenSSL and a Unix shell such as Terminal on macOS, a Linux shell or WSL on Windows. Start Docker. While this repository is private, cloning it requires GitHub access.
+
+Open a terminal and run these commands. If you have already downloaded the project, open the project folder in your terminal instead.
+
+```sh
+git clone https://github.com/jaggeman/whistleblowing.git
+cd whistleblowing
+```
+
+### 2. Create keys and start the portal
+
+Run these commands in the project folder as the user who will own the files on this machine.
+
+```sh
+sh init.sh
+docker compose --env-file .env.local up -d --build
+docker compose --env-file .env.local ps
+```
+
+When the `portal` service shows `Up`, open the addresses below on the same computer. For a remote server, see [remote access](docs/HOSTING.en.md#remote-access).
+
+### 3. Try a case
+
+1. **Submit a report.** Open the [reporter portal](http://127.0.0.1:8080). Select **Skriftligt** for a written report. Enter *Purchasing procedure* under **Rubrik** and *Two test orders lack a second approval* under **Beskrivning**. Select **Skicka rapport**.
+2. **Save both credentials.** Record the case number (**Ärendenummer**) and code (**Kod**) somewhere private before selecting **Avsluta**. The portal shows the code only once.
+3. **Switch roles.** Open the [handler inbox](http://127.0.0.1:8081) in another window. Run `cat secrets/admin` in a private terminal in the project folder. Paste the key into **Handläggarnyckel** and select **Visa ärenden**. Keep `secrets/key` separate. It decrypts stored cases.
+4. **Reply.** Open the report, choose **Utreds** (under investigation) and select **Spara status**. Type *Which department was involved?* under **Nytt meddelande** and select **Skicka meddelande**.
+5. **Verify the exchange.** In the reporter window, select **Följ upp ett ärende**, enter both credentials and select **Öppna**. You should see **Utreds** and the question. Reply and select **Hämta senaste svar** in the handler window to see the response. Select **Logga ut** in both windows.
+
+### 4. Stop and restart
+
+Run `docker compose --env-file .env.local down` to stop. Cases remain in `data/`. Restart with `docker compose --env-file .env.local up -d`. Run `sh init.sh` only once. Never share the contents of `secrets/`.
+
+## Frequently asked questions
+
+**Is reporting anonymous?** The portal requires no account. Text, browser traces, network records or server logs may still identify a reporter. Read the [security notes](docs/SECURITY.en.md).
+
+**Can I recover a lost code?** No. The handler cannot retrieve it either.
+
+**Will I receive an email or a call?** There are no automatic notifications. Return to the case to check for replies. To request a conversation, choose **Begär ett samtal via ärendetråden** and arrange contact manually in the thread.
+
+**What do the dates mean?** The handler sees planning dates seven days and three months after receipt. The calculation uses UTC and may roll into the next month near month boundaries. Verify deadlines manually.
+
+**Does closing a case delete it?** No. Both parties can read it. The handler can reopen it for replies. There is no automatic deletion.
+
+**Why won't the portal open?** Check Docker and run `docker compose --env-file .env.local ps`. For port conflicts or exhausted Docker address pools, see [configuration](docs/HOSTING.en.md#configuration).
+
+## Roadmap
+
+Suggested priorities with no committed release dates.
+
+1. **Access and security** – individual accounts, multi-factor authentication, permissions, abuse prevention and independent review.
+2. **Case handling** – audit logs, retention controls, multiple channels, delegation, reminders and notifications.
+3. **Reporting** – attachments with metadata handling, more languages and portal customization.
+
+## Develop and contribute
+
+To run without Docker, use Node.js 24 LTS or later in a fresh checkout.
+
+```sh
+npm run setup
+npm test
+npm start
+```
+
+Open the same local addresses. Stop with Ctrl+C. Run one server process per database. Tests use temporary directories and ports.
+
+Try both views with fictional data and describe your checks in your pull request. Never attach credentials or real reports. See [code origin](docs/ORIGIN.md) and [license](LICENSE).

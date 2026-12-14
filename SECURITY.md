@@ -1,5 +1,7 @@
 # Säkerhet och begränsningar
 
+[English](docs/SECURITY.en.md) · [Kom igång](README.md)
+
 Det här är en prototyp. Den har ingen oberoende säkerhetsgranskning och ger ingen
 garanti om anonymitet. Ta inte emot riktiga visselblåsarärenden här.
 

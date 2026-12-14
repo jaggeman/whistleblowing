@@ -1,38 +1,92 @@
-# Visselblåsning
+# Visselblåsning på egen server
 
-En fristående svensk rapporteringsportal för en organisation och en handläggare.
-Kör på en egen server med Node.js och SQLite. Inga externa npm-paket, molnkonton
-eller externa webbresurser behövs för att köra applikationen.
+**Svenska** · [English](README.en.md) · [Driftguide](HOSTING.md) · [Säkerhet](SECURITY.md) · [MIT-licens](LICENSE)
 
-**Tidigt testbygge. Använd enbart fiktiva uppgifter i en avskild miljö.**
-Läs [säkerhet och begränsningar](SECURITY.md) innan du installerar.
+Här kan en organisation prova hur det fungerar att ta emot och följa upp rapporter om missförhållanden. Rapportören behöver inget konto eller någon e-postadress. Ett ärendenummer och en kod gör det möjligt att återkomma, läsa svar och lämna fler uppgifter.
 
-## Starta med Docker Compose
+> [!WARNING]
+> **Testversion för fiktiva uppgifter.** Använd en avskild testmiljö. Portalen är inte oberoende säkerhetsgranskad och kan inte garantera anonymitet. Ta inte emot riktiga ärenden.
 
-Du behöver Git, Docker med Compose v2, ett Unix-skal och OpenSSL.
-Kör som den användare som ska äga filerna. Kör initieringen en gång.
+## Vad kan jag göra?
+
+| Roll | Funktioner i dagens version |
+| --- | --- |
+| Rapportör | Skriv en rapport eller begär ett samtal. Följ status och svara på frågor i ärendets meddelandetråd. |
+| Handläggare | Läs inkomna rapporter, skicka svar, se planeringsdatum och ändra status mellan Öppet, Utreds, Åtgärdat och Stängt. |
+| Driftansvarig | Kör portalen på egen dator eller server, välj organisationsnamn och säkerhetskopiera den lokala SQLite-databasen och nyckeln separat. |
+
+Varje installation har **en organisation, en kanal och en handläggarnyckel**. Gränssnittet är på svenska. Inget molnkonto krävs för att köra portalen.
+
+| Rapportören skickar en rapport | Handläggaren följer upp |
+| --- | --- |
+| [![Rapportformulär med ett påhittat inköpsärende](docs/images/rapport.png)](docs/images/rapport.png) | [![Samma ärende med status Utreds och en följdfråga](docs/images/handlaggning.png)](docs/images/handlaggning.png) |
+
+Klicka på en bild för att se den i full storlek.
+
+## Kom igång på din dator
+
+Har någon redan installerat portalen åt dig? Be om adressen till testmiljön och gå direkt till [Prova ett ärende](#3-prova-ett-ärende).
+
+### 1. Hämta projektet
+
+Du behöver Git, Docker med Compose v2, OpenSSL och en terminal med Unix-skal, exempelvis på macOS, Linux eller i WSL på Windows. Starta Docker. Så länge repot är privat behöver du också GitHub-åtkomst för att hämta koden.
+
+Öppna terminalen och kör följande kommandon. Om du redan har laddat ned projektet räcker det att öppna terminalen i projektmappen.
 
 ```sh
 git clone https://github.com/jaggeman/whistleblowing.git
 cd whistleblowing
-sh init.sh
-docker compose --env-file .env.local up -d --build
 ```
 
-[Driftguiden](HOSTING.md) beskriver hur du väljer organisation, byter portar,
-kör på en egen server och hanterar säkerhetskopior.
+### 2. Skapa nycklar och starta
 
-## Prova hela flödet
+Kör detta i projektmappen vid första installationen, som den användare som ska äga filerna.
 
-1. Öppna [portalen](http://127.0.0.1:8080) och lämna en påhittad rapport eller begär ett samtal.
-2. Spara ärendenumret och koden. Koden visas en gång. Avsluta och välj **Följ upp ett ärende**.
-3. Öppna [handläggarvyn](http://127.0.0.1:8081) i ett annat fönster. Läs nyckeln lokalt med `cat secrets/admin` i en privat terminal. Använd aldrig filen `secrets/key` för inloggning.
-4. Välj ärendet, svara i tråden och ändra status. Rapportören väljer **Hämta senaste svar**. Stängda ärenden kan läsas och öppnas igen av handläggaren.
-5. Stoppa med `docker compose --env-file .env.local down`. Data ligger kvar på värden.
+```sh
+sh init.sh
+docker compose --env-file .env.local up -d --build
+docker compose --env-file .env.local ps
+```
 
-## Utveckla utan Docker
+När tjänsten `portal` visar `Up` kan du öppna adresserna nedan på samma dator. Om du använder en annan server, följ [driftguiden för fjärråtkomst](HOSTING.md#åtkomst).
 
-Använd Node.js 24 LTS eller senare. Kör i en ny arbetskopia.
+### 3. Prova ett ärende
+
+1. **Skicka.** Öppna [rapportörens portal](http://127.0.0.1:8080). Välj **Skriftligt**. Skriv exempelvis *Avvikelse i inköpsrutinen* och *Två testbeställningar saknar ett andra godkännande*. Välj **Skicka rapport**.
+2. **Spara båda uppgifterna.** Anteckna ärendenumret och koden på en säker plats innan du väljer **Avsluta**. Koden visas bara en gång.
+3. **Byt roll.** Öppna [handläggarvyn](http://127.0.0.1:8081) i ett annat fönster. Kör `cat secrets/admin` i en privat terminal i projektmappen. Klistra in nyckeln i **Handläggarnyckel** och välj **Visa ärenden**. Låt filen `secrets/key` vara orörd. Den behövs för att läsa databasen.
+4. **Svara.** Öppna rapporten, välj **Utreds** och **Spara status**. Skriv *Vilken avdelning gäller det?* under **Nytt meddelande** och välj **Skicka meddelande**.
+5. **Kontrollera resultatet.** Gå tillbaka till rapportörens fönster. Välj **Följ upp ett ärende**, fyll i båda uppgifterna och välj **Öppna**. Nu ska du se **Utreds** och handläggarens fråga. Svara och välj **Hämta senaste svar** i handläggarens fönster. Logga sedan ut i båda fönstren.
+
+### 4. Stoppa och starta igen
+
+Stoppa med `docker compose --env-file .env.local down`. Ärendena finns kvar i `data/`. Starta igen med `docker compose --env-file .env.local up -d`. Kör bara `sh init.sh` en gång. Dela aldrig innehållet i `secrets/`.
+
+## Vanliga frågor
+
+**Är rapportören anonym?** Inget konto krävs. Uppgifter i texten, webbläsaren, nätverket eller servermiljön kan ändå avslöja vem som rapporterar. Läs [säkerhetsinformationen](SECURITY.md).
+
+**Vad händer om jag tappar koden?** Den går inte att återställa. Handläggaren kan inte ta fram den åt dig.
+
+**Får jag ett mejl eller telefonsamtal?** Inga aviseringar skickas. Öppna ärendet igen för att läsa svar. Vid en samtalsbegäran kommer ni själva överens om kontaktväg i tråden.
+
+**Vad betyder datumen?** Handläggaren ser planeringsdatum 7 dagar och 3 månader från mottagandet. Beräkningen använder UTC och kan hamna i följande månad vid månadsskiften. Kontrollera tidsfrister manuellt.
+
+**Raderas stängda ärenden?** Nej. Båda kan läsa tråden. Handläggaren kan öppna den igen för nya meddelanden. Automatisk gallring saknas.
+
+**Varför öppnas inte sidan?** Kontrollera att Docker körs och att `docker compose --env-file .env.local ps` visar tjänsten. Om porten redan används eller Docker saknar lediga nät, se [konfiguration och felsökning](HOSTING.md#konfiguration).
+
+## Planerad utveckling
+
+Föreslagen ordning för fortsatt arbete. Inga leveransdatum är satta.
+
+1. **Åtkomst och säkerhet** – individuella konton, flerfaktorsinloggning, behörigheter, skydd mot missbruk och oberoende granskning.
+2. **Hantering av ärenden** – granskningslogg, gallring, flera kanaler, delegering, påminnelser och aviseringar.
+3. **Rapportering** – bilagor med metadatahantering, fler språk och anpassning av portalen.
+
+## Utveckla och bidra
+
+Med Node.js 24 LTS eller senare kan du köra utan Docker. Öppna en ny arbetskopia och kör följande i projektmappen.
 
 ```sh
 npm run setup
@@ -40,32 +94,6 @@ npm test
 npm start
 ```
 
-Testerna använder temporära kataloger och egna lokala portar.
-Kör bara en serverprocess per databas. Blanda inte Docker och lokal körning på samma data.
+Använd samma lokala adresser som ovan. Avsluta med Ctrl+C. Kör bara en serverprocess per databas. Testerna använder egna tillfälliga kataloger och portar.
 
-## Vad ingår?
-
-Kärnan i `core.js` kommer från Paygaps `functions/whistleblowing.js`
-(revision `10756533d11414f54ecc4fa97c297052294317c3`). Den omfattar validering,
-rapporttyper, statusvärden, datumfunktioner och scrypt för åtkomstkoder.
-Stöd för äldre klartextkoder har tagits bort. Server, lagring och gränssnitt är nya.
-Ingen migrering av befintliga ärenden ingår.
-
-Portalen har en kanal och en gemensam tråd per ärende. Samtalsbegäran hanteras manuellt
-i tråden. Inga samtal eller mejl skickas automatiskt. Handläggarens planeringsdatum
-räknas från mottagandet med 7 dagar respektive 3 månader i UTC. Månadsskiften kan
-ge överrullning med JavaScripts datumräkning. Kontrollera tidsfrister manuellt.
-
-Återstår från den större lösningen
-
-- Flera kanaler, individuella handläggare, behörigheter och delegering
-- Bilagor, metadatahantering och bevismaterial
-- Notifieringar, påminnelser, granskningslogg och automatisk gallring
-- Fler språk, anpassad portal och administrationsinställningar
-
-## Bidra
-
-Kör `npm test` och prova båda vyerna med fiktiva data. Beskriv ändringen och hur
-du testade den i din pull request. Lägg aldrig med data, nycklar eller riktiga rapporter.
-
-[MIT-licens](LICENSE)
+Prova båda vyerna med fiktiva data och beskriv testet i din pull request. Bifoga aldrig egna nycklar eller verkliga rapporter. Läs om [kodens ursprung](docs/ORIGIN.md) och [licensen](LICENSE).

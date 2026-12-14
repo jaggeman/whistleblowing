@@ -1,5 +1,7 @@
 # Drift på egen server för utvärdering
 
+[English](docs/HOSTING.en.md) · [Kom igång](README.md)
+
 Kör en instans på en separat testvärd med lokal disk. Använd en vanlig användare
 med Docker-åtkomst. Följ [installationen](README.md) på värden. Kör kommandona
 från repots rot. Använd bara testdata.

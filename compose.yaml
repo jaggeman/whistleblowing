@@ -1,0 +1,17 @@
+services:
+  portal:
+    build: .
+    user: "${APP_UID:-1000}:${APP_GID:-1000}"
+    environment:
+      HOST: 0.0.0.0
+      ORGANIZATION: ${ORGANIZATION:-Demo}
+    volumes:
+      - ./secrets:/app/secrets:ro
+      - ./data:/app/data
+    ports:
+      - "127.0.0.1:${PUBLIC_PORT:-8080}:8080"
+      - "127.0.0.1:${ADMIN_PORT:-8081}:8081"
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    restart: unless-stopped

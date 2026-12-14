@@ -1,0 +1,14 @@
+{
+  "name": "whistleblowing",
+  "version": "0.1.0",
+  "private": true,
+  "license": "MIT",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "setup": "node setup.js",
+    "start": "node server.js",
+    "test": "node --test"
+  }
+}

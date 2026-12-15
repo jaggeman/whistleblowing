@@ -17,6 +17,7 @@ garanti om anonymitet. Ta inte emot riktiga visselblåsarärenden här.
   utan aktiv handläggare. Åtkomstloggen innehåller ärende-ID, kontonamn, åtgärd
   och tid utan rapporttext. Logg och tilldelningar ligger okrypterade i SQLite.
   Loggen är åtkomstskyddad i portalen och kan ändras av någon med direkt databasåtkomst.
+- Bilagor lagras krypterade och hämtas som filer. Portalen skannar inte bilagor efter skadlig kod och tar inte bort metadata. Använd en avskild miljö även när du granskar testfiler.
 - Applikationen skriver inga rapporttexter i normala loggar. Webbläsare, nätverk,
   värd, proxy och säkerhetskopior kan röja identitet eller innehåll.
 - Per port finns en enkel gemensam gräns om 90 POST-försök per minut och fyra

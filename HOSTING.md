@@ -6,9 +6,23 @@ Kör en instans på en separat testvärd med lokal disk. Använd en vanlig anvä
 med Docker-åtkomst. Följ [installationen](README.md) på värden. Kör kommandona
 från repots rot. Använd bara testdata.
 
+## Innan du startar på en testserver
+
+- Använd en separat testvärd eller virtuell maskin med lokal disk. Ge endast betrodda driftansvariga åtkomst till värden och Docker. Den som styr Docker-daemonen kan få åtkomst till värdfiler och nycklar. [Docker om säkerhet](https://docs.docker.com/engine/security/#docker-daemon-attack-surface)
+- Behåll portarna bundna till `127.0.0.1`. Använd SSH-tunneln nedan för fjärrtest. Om du testar HTTPS, koppla proxyn till rapportörsporten och begränsa åtkomst till testnätet. Kontrollera från en annan dator att handläggarporten och rapportörens direkta port inte kan nås. Docker Engine-versioner före 28 har ett känt undantag där andra värdar på samma lokala nät kan nå loopback-publicerade portar. [Docker om portpublicering](https://docs.docker.com/engine/network/port-publishing/)
+- Skydda filerna nedan och håll backup på en annan plats. Testa återställning med det senaste gallringsregistret innan testmiljön lämnas över.
+- Prova att en handläggare utan tilldelning saknar åtkomst, att överlämning drar in den tidigare handläggarens åtkomst och att gallrade testärenden förblir borta efter återläsning. [Säkerhetsgränser](SECURITY.md)
+
+| Sökväg | Vad den innehåller |
+| --- | --- |
+| `data/` | Ärenden, bilagor, handläggarkonton, tilldelningar och åtkomstlogg. |
+| `retention/` | Registret som används för att tillämpa gallring och riktade borttagningar efter återläsning. Behåll den senaste kopian. |
+| `secrets/key` | Installationsnyckeln som krävs för återläsning. Förvara den skild från databasbackuperna. |
+| `.env.local` | Inställningar för bland annat ägare, portar och eventuell schemalagd gallring. |
+
 ## Konfiguration
 
-`sh init.sh` skapar katalogerna `data/` och `secrets/` samt filen `.env.local`
+`sh init.sh` skapar katalogerna `data/`, `secrets/` och `retention/` samt filen `.env.local`
 med användarens UID och GID. Behåll dessa rader. Följande inställningar kan
 läggas på egna rader i samma fil.
 
@@ -31,7 +45,9 @@ till containerns nät. För ett fjärrtest öppnar du en SSH-tunnel från din da
 Ersätt användare och värdnamn.
 
 ```sh
-ssh -N -L 8080:127.0.0.1:8080 -L 8081:127.0.0.1:8081 drift@testserver
+ssh -N -o ExitOnForwardFailure=yes \
+  -L 127.0.0.1:8080:127.0.0.1:8080 \
+  -L 127.0.0.1:8081:127.0.0.1:8081 drift@testserver
 ```
 
 Öppna adresserna i README lokalt. Behåll handläggarporten 8081 privat.
@@ -47,7 +63,7 @@ rapport.test {
 
 Begränsa åtkomst till testnätet i brandväggen. Klienterna behöver lita på
 testmiljöns certifikatutfärdare. Stäng av insamling av HTTP-innehåll, IP-loggar
-och spårning genom hela kedjan. Exponera aldrig handläggarvyn via proxyn.
+och spårning genom hela kedjan. För Caddy betyder det bland annat att kontrollera att åtkomstloggning inte aktiveras för webbplatsen via `log` eller en importerad konfiguration. Exponera aldrig handläggarvyn via proxyn. [Caddy om åtkomstloggning](https://caddyserver.com/docs/caddyfile/directives/log)
 
 ## Kontroll och underhåll
 
@@ -87,7 +103,7 @@ Endast konton med `dispatcher` kan fördela ärenden som saknar aktiv handlägga
 
 - **Spärra ett konto.** Kör `docker compose --env-file .env.local exec portal node staff-cli.js disable reserv`. Befintliga sessioner ger därefter ingen åtkomst. Ärendena hamnar i fördelningskön.
 - **Byt inloggningsuppgifter.** Kör `docker compose --env-file .env.local exec portal node staff-cli.js rotate reserv` för ett aktivt konto. Både lösenord och TOTP-nyckel ersätts, och tidigare sessioner spärras.
-- **Uppgradera från den gemensamma nyckeln.** Säkerhetskopiera först databasen och `secrets/key`. Bygg om och starta. Behåll samma databas och krypteringsnyckel. Skapa därefter ett konto med rätt att fördela. Äldre ärenden visas i fördelningskön och måste tilldelas innan de kan läsas. Rapportörernas ärendenummer och koder fungerar som förut. Den gamla filen `secrets/admin` används inte längre.
+- **Uppgradera från den gemensamma nyckeln.** Säkerhetskopiera först databasen och `secrets/key`. Behåll samma databas och krypteringsnyckel. Om den gamla installationen aldrig haft ett gallringsregister, följ [engångssteget för en äldre installation](#gallra-ärenden) innan du startar den nya versionen. Skapa därefter ett konto med rätt att fördela. Äldre ärenden visas i fördelningskön och måste tilldelas innan de kan läsas. Rapportörernas ärendenummer och koder fungerar som förut. Den gamla filen `secrets/admin` används inte längre.
 
 
 ## Avslut och gallringsplan

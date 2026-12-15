@@ -4,9 +4,23 @@
 
 Follow the Docker instructions in the quick start on a dedicated test host with local storage. Use a regular user with Docker access. Run commands from the repository root. Use fictional data only.
 
+## Before you start on a test server
+
+- Use a separate test host or virtual machine with local storage. Grant host and Docker access only to trusted operators. Control of the Docker daemon can allow access to host files and keys. [Docker Engine security](https://docs.docker.com/engine/security/#docker-daemon-attack-surface)
+- Keep the ports bound to `127.0.0.1`. Use the SSH tunnel below for remote testing. If you test HTTPS, proxy the reporter port and restrict access to the test network. Check from another computer that neither direct port is reachable. Docker Engine releases before 28 have an exception that can make loopback-published ports reachable from peers on the same local network. [Docker port publishing](https://docs.docker.com/engine/network/port-publishing/)
+- Protect the files below and keep backups separate. Test a restore with the latest deletion register before handing over the test environment.
+- Verify that unassigned handlers cannot read a case, a transfer revokes the previous handler’s access and deleted test cases stay deleted after a restore. [Security limitations](SECURITY.en.md)
+
+| Path | Contents |
+| --- | --- |
+| `data/` | Cases, attachments, handler accounts, assignments and access history. |
+| `retention/` | Register used to reapply deletion and targeted removals on restore. Keep the latest copy. |
+| `secrets/key` | The installation key required for recovery. Store separately from the database backups. |
+| `.env.local` | Settings such as file ownership, ports and optional scheduled deletion. |
+
 ## Configuration
 
-The one-time command `sh init.sh` creates `data/`, `secrets/` and `.env.local`. Keep the generated UID and GID lines. To customize the name or choose free host ports, append settings like these to `.env.local`.
+The one-time command `sh init.sh` creates `data/`, `secrets/`, `retention/` and `.env.local`. Keep the generated UID and GID lines. To customize the name or choose free host ports, append settings like these to `.env.local`.
 
 ```dotenv
 ORGANIZATION="Example Ltd"
@@ -23,7 +37,9 @@ If Docker reports “all predefined address pools have been fully subnetted”, 
 Both published ports bind to the host's loopback interface. Keep other services off the container network. For remote testing, run the following command on your computer with the correct SSH username and hostname.
 
 ```sh
-ssh -N -L 8080:127.0.0.1:8080 -L 8081:127.0.0.1:8081 operator@testserver
+ssh -N -o ExitOnForwardFailure=yes \
+  -L 127.0.0.1:8080:127.0.0.1:8080 \
+  -L 127.0.0.1:8081:127.0.0.1:8081 operator@testserver
 ```
 
 Leave the tunnel open and use the local addresses in the quick start. Keep port 8081 private. To test HTTPS on a restricted network, a Caddy instance on the host can use this Caddyfile with an internal DNS name.
@@ -35,7 +51,7 @@ report.test {
 }
 ```
 
-Restrict access to the test network with a firewall. Clients must trust the test certificate authority. Disable request body capture, IP logging and tracking throughout the stack. Never expose the handler interface through the proxy.
+Restrict access to the test network with a firewall. Clients must trust the test certificate authority. Disable request body capture, IP logging and tracking throughout the stack. For Caddy, check that access logging is not enabled for this site by a `log` directive or an imported configuration. Never expose the handler interface through the proxy. [Caddy access logging](https://caddyserver.com/docs/caddyfile/directives/log)
 
 ## Checks and maintenance
 
@@ -64,7 +80,7 @@ Only dispatchers can allocate cases without an active handler. The queue display
 
 - **Disable.** Run `docker compose --env-file .env.local exec portal node staff-cli.js disable backup`. Existing sessions lose access, and cases return to the dispatch queue.
 - **Rotate.** Run `docker compose --env-file .env.local exec portal node staff-cli.js rotate backup` for an active account. Both credentials are replaced and previous sessions are revoked.
-- **Upgrade from a shared key.** Back up the database and `secrets/key` first. Rebuild and start with the existing database and encryption key. Create a dispatcher. Assign existing cases from the queue before attempting to open them. Existing reporter numbers and codes still work. The server no longer reads `secrets/admin`.
+- **Upgrade from a shared key.** Back up the database and `secrets/key` first. Keep the existing database and encryption key. If upgrading an installation that never had a deletion register, follow the [one-time initialization step](#delete-due-cases) before starting the new service. Create a dispatcher. Assign existing cases from the queue before attempting to open them. Existing reporter numbers and codes still work. The server no longer reads `secrets/admin`.
 
 
 ## Closure and retention plan

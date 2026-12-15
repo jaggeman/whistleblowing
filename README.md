@@ -17,6 +17,8 @@ Här kan en organisation prova hur det fungerar att ta emot och följa upp rappo
 
 Varje installation har **en organisation, en kanal och individuella handläggarkonton**. Gränssnittet är på svenska. Inget molnkonto krävs för att köra portalen.
 
+**Välj guide efter hur du vill prova portalen.** [Lokalt med Docker](#kom-igång-på-din-dator) går snabbast när du vill prova båda vyerna. På en testserver börjar du med [driftguiden](HOSTING.md#innan-du-startar-på-en-testserver) och [säkerhetsgränserna](SECURITY.md). Handläggarvyn ska bara nås privat.
+
 | Rapportören skickar en rapport | Handläggaren följer upp |
 | --- | --- |
 | [![Rapportformulär med ett påhittat inköpsärende](docs/images/rapport.png)](docs/images/rapport.png) | [![Samma ärende med status Utreds, mottagningsbekräftelse och återkoppling](docs/images/handlaggning.png)](docs/images/handlaggning.png) |

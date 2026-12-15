@@ -17,6 +17,8 @@ Use this project to evaluate how your organization could receive and follow up o
 
 Each installation supports **one organization, one channel and individual handler accounts**. The interface is in Swedish. The steps below use the Swedish labels you will see on screen. Running the portal requires no cloud account.
 
+**Choose where to try the portal.** Use the [local Docker quick start](#get-started-locally) to try both roles on your own machine. For a test server, start with the [hosting checklist](docs/HOSTING.en.md#before-you-start-on-a-test-server) and [security limitations](docs/SECURITY.en.md). Keep the handler interface private.
+
 | Reporter submitting a report | Handler following up |
 | --- | --- |
 | [![Submission form with a fictional purchasing concern](docs/images/rapport.png)](docs/images/rapport.png) | [![Same case under investigation with acknowledgement and feedback](docs/images/handlaggning.png)](docs/images/handlaggning.png) |

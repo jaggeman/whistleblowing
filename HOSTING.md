@@ -112,12 +112,12 @@ Kontrollera listan. Ersätt `KOD_FRÅN_FÖRHANDSGRANSKNING` med värdet under `a
 docker compose --env-file .env.local exec portal node retention-cli.js apply KOD_FRÅN_FÖRHANDSGRANSKNING
 ```
 
-Raderingen tar bort ärendet, dess tilldelning och dess åtkomstlogg. Registret i `retention/deletions.sqlite` behåller ett nycklat fingeravtryck av ärendenumret och gallringsdatumet. Säkerhetskopiera det uppdaterade registret direkt efter varje gallring till separat krypterad lagring. För en konsistent filkopia, stoppa tjänsten och kör inga driftkommandon medan du kopierar. Båda databaserna ska ligga på lokal disk. Gallringen använder SQLite med återställningsjournal och överskrivning av raderade fält. Äldre säkerhetskopior och kopior utanför portalen omfattas av egna rutiner.
+Raderingen tar bort ärendet, dess tilldelning och dess åtkomstlogg. Registret i `retention/deletions.sqlite` behåller ett nycklat fingeravtryck av ärendenumret och gallringsdatumet. Säkerhetskopiera det uppdaterade registret efter varje gallring och riktad borttagning till separat krypterad lagring. För en konsistent filkopia, stoppa tjänsten och kör inga driftkommandon medan du kopierar. Båda databaserna ska ligga på lokal disk. Gallringen använder SQLite med återställningsjournal och överskrivning av raderade fält. Äldre säkerhetskopior och kopior utanför portalen omfattas av egna rutiner.
 
 ### Återläs efter gallring
 
 1. Stoppa portalen. Behåll det senaste registret och samma krypteringsnyckel. Återställ önskad kopia av `data/`. Ersätt aldrig registret med en äldre kopia som hörde till den säkerhetskopian.
-2. Starta den här eller en senare version. Portalen rensar kopior av redan gallrade ärenden innan den tar emot anslutningar. Saknas det aktuella registret, håll den återställda tjänsten avstängd och återställ registret först.
+2. Starta den här eller en senare version. Portalen rensar redan gallrade ärenden och tillämpar registrerade borttagningar av enstaka textuppgifter innan den tar emot anslutningar. Saknas det aktuella registret, håll den återställda tjänsten avstängd och återställ registret först.
 3. Prova att öppna ett gallrat fiktivt ärende och ett annat testärende som ska finnas kvar. Kontrollera också konton, spärrningar och tilldelningar.
 
 ## Schemalagd gallring
@@ -132,4 +132,10 @@ Välj en tvåsiffrig timme mellan `00` och `23` i UTC. Skapa om tjänsten med `d
 
 Schemat använder sparade gallringsdatum och behöver ingen manuell bekräftelsekod. Loggen visar datum och antal gallrade ärenden utan ärendenummer eller innehåll. Säkerställ att den separata säkerhetskopian av `retention/` uppdateras efter körning. Ta bort inställningen eller lämna den tom och skapa om tjänsten för att pausa schemat. Det manuella kommandot går fortfarande att använda.
 
-Radering av enstaka personuppgifter finns ännu inte.
+## Ta bort en uppgift ur ett ärende
+
+Den tilldelade handläggaren kan välja **Ta bort en uppgift** i ett öppet eller stängt ärende. Välj rubrik, beskrivning eller ett meddelande. Markera uppgiften i texten, kontrollera förhandsgranskningen och välj **Ta bort markerad text**. Både handläggaren och rapportören ser markeringen **[Uppgift borttagen]** där texten stod.
+
+Åtkomstloggen registrerar vem som tog bort en uppgift och när. Det separata gallringsregistret sparar textens position och ett nycklat fingeravtryck av textversionen. Det innehåller ingen borttagen text. Använd det senaste registret även efter en riktad borttagning. Äldre säkerhetskopior kan fortfarande innehålla krypterad originaltext. Håll dem åtkomstskyddade och hantera dem enligt er rutin. En återläsning tar också tillbaka åtkomstloggen från den valda säkerhetskopian.
+
+Funktionen gäller rapportens rubrik, beskrivning och meddelanden. Interna avslutsanteckningar omfattas inte.

@@ -31,6 +31,7 @@ function visible({ auth, acknowledgementOmission, closure, ...fields }, staff) {
     ...fields,
     acknowledgementOmission,
     closure,
+    redactionVersions: retention.redactableVersions(fields),
     ackDue,
     feedbackDue,
     today: date().slice(0, 10),
@@ -118,6 +119,15 @@ function staffAction(path, b, actor) {
     `,
       )
       .all(b.id);
+  }
+  if (path === "/redact") {
+    const record = read(b.id);
+    check(record, 403);
+    const status = retention.redact(record, b);
+    check(status === 200, status);
+    save(record);
+    audit(b.id, actor.username, "redact");
+    return visible(record, true);
   }
   const record = changeCase(path, b, actor.username);
   audit(b.id, actor.username, path.slice(1));

@@ -89,12 +89,12 @@ Review the list and replace `PREVIEW_APPROVAL_VALUE` with the printed `approval`
 docker compose --env-file .env.local exec portal node retention-cli.js apply PREVIEW_APPROVAL_VALUE
 ```
 
-Deletion removes the case, assignment and access history. The register in `retention/deletions.sqlite` retains a keyed case ID digest and the deletion date. Back up the updated register separately to encrypted storage immediately after each run. Stop the service and run no maintenance commands during the file copy. Keep both databases on local storage. SQLite uses rollback journals and overwrites deleted fields. Handle old backups and copies outside the portal according to separate procedures.
+Deletion removes the case, assignment and access history. The register in `retention/deletions.sqlite` retains a keyed case ID digest and the deletion date. Back up the updated register separately to encrypted storage after each deletion run or targeted removal. Stop the service and run no maintenance commands during the file copy. Keep both databases on local storage. SQLite uses rollback journals and overwrites deleted fields. Handle old backups and copies outside the portal according to separate procedures.
 
 ### Restore after deletion
 
 1. Stop the portal. Keep the latest register and the original encryption key. Restore the chosen copy of `data/`. Never replace the current register with one from the older backup.
-2. Start this or a later version. The portal removes previously deleted cases before accepting connections. If the current register is unavailable, keep the restored portal offline until it is recovered.
+2. Start this or a later version. The portal removes previously deleted cases and reapplies targeted removals before accepting connections. If the current register is unavailable, keep the restored portal offline until it is recovered.
 3. Verify that a deleted fictional case remains inaccessible and that a case that should survive still opens. Review accounts, suspensions and assignments.
 
 ## Schedule daily deletion
@@ -109,4 +109,10 @@ Use a two-digit UTC hour from `00` to `23`. Recreate the service with `docker co
 
 Scheduled runs use saved deletion dates and require no manual approval value. Logs contain the date and count without case IDs or contents. Keep the separate backup of `retention/` current after each run. To pause, remove the setting or leave it empty and recreate the service. Manual deletion remains available.
 
-Selective removal of personal data is pending.
+## Remove information from a case
+
+The assigned handler can select **Ta bort en uppgift** in an open or closed case. Choose the title, description or a message. Select the text to remove, check the preview and choose **Ta bort markerad text**. The resulting marker is visible to both the handler and the reporter.
+
+The audit log records who made the change and when. The separate deletion register holds the selection offsets and a keyed fingerprint of the original text version without storing the removed text. Keep the latest register after every removal. Older backups may still hold the encrypted original text. Restrict access to them and manage them under your backup procedures. Restoring case data also restores its audit history from that backup.
+
+This feature covers the report title, description and messages. Internal closure notes are outside its scope.

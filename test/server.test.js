@@ -410,6 +410,103 @@ test(
     );
     assert.deepEqual(JSON.parse(counts), [0, 0, 0]);
 
+    // Back up case data before targeted removals. Store no original text in the register.
+    const msg =
+      "Raden sparas.\r\n🙂 Hemlig uppgift X. Andra uppgiften Y. Slut.";
+    await start();
+    await post(portal + "/message", { ...openCase, text: msg });
+    await stop();
+    const beforeRedactions = fs.readFileSync(file("data/cases.sqlite"));
+    const editor = JSON.parse(manage("add", "redactor", "dispatcher"));
+    const other = JSON.parse(manage("add", "observer"));
+    await start();
+    const editorToken = (
+      await post(staff + "/login", login("redactor", editor))
+    ).token;
+    const otherToken = (await post(staff + "/login", login("observer", other)))
+      .token;
+    await post(staff + "/assign", {
+      token: editorToken,
+      id: openCase.id,
+      recipient: "redactor",
+    });
+    const owned = { token: editorToken, id: openCase.id };
+    const initial = await post(staff + "/case", owned);
+    const target = "message:0";
+    const version = initial.redactionVersions[target];
+    const remove = (value, text, secret) => ({
+      ...owned,
+      target,
+      version: value,
+      start: String(text.indexOf(secret)),
+      end: String(text.indexOf(secret) + secret.length),
+    });
+    const firstRedaction = remove(version, msg, "Hemlig uppgift X");
+    await post(portal + "/redact", { ...firstRedaction, ...openCase }, 404);
+    await post(
+      staff + "/redact",
+      { ...firstRedaction, token: otherToken },
+      403,
+    );
+    await post(
+      staff + "/redact",
+      { ...firstRedaction, target: "message:99" },
+      400,
+    );
+    await post(
+      staff + "/redact",
+      {
+        ...firstRedaction,
+        start: String(msg.indexOf("🙂")),
+        end: String(msg.indexOf("🙂") + 1),
+      },
+      400,
+    );
+    const partial = await post(staff + "/redact", firstRedaction);
+    assert.equal(
+      partial.messages[0].text,
+      msg.replace("Hemlig uppgift X", "[Uppgift borttagen]"),
+    );
+    await post(staff + "/redact", firstRedaction, 409);
+    const complete = await post(
+      staff + "/redact",
+      remove(
+        partial.redactionVersions[target],
+        partial.messages[0].text,
+        "Andra uppgiften Y",
+      ),
+    );
+    const expected = msg
+      .replace("Hemlig uppgift X", "[Uppgift borttagen]")
+      .replace("Andra uppgiften Y", "[Uppgift borttagen]");
+    assert.equal(complete.messages[0].text, expected);
+    await post(staff + "/redact", {
+      ...owned,
+      target: "title",
+      version: complete.redactionVersions.title,
+      start: "0",
+      end: "4",
+    });
+    const cleaned = await post(portal + "/case", openCase);
+    assert.equal(cleaned.title, "[Uppgift borttagen]");
+    assert.equal(cleaned.messages[0].text, expected);
+    assert.equal(cleaned.redactionVersions, undefined);
+    const history = await post(staff + "/audit", owned);
+    assert.equal(history.filter((evt) => evt.event === "redact").length, 3);
+    assert.ok(!JSON.stringify(history).includes("Hemlig uppgift X"));
+    await stop();
+    const redactionRegister = fs.readFileSync(
+      file("retention/deletions.sqlite"),
+    );
+    assert.ok(!redactionRegister.includes("Hemlig uppgift X"));
+    assert.ok(!redactionRegister.includes("Andra uppgiften Y"));
+    fs.writeFileSync(file("data/cases.sqlite"), beforeRedactions);
+    await start();
+    const recovered = await post(portal + "/case", openCase);
+    assert.equal(recovered.title, cleaned.title);
+    assert.equal(recovered.messages[0].text, expected);
+    await stop();
+
     // Move the future test case's deletion date forward in the fixture.
     const makeDue = (id) =>
       execFileSync(
@@ -472,5 +569,17 @@ test(
       deleted: 1,
     });
     assert.equal(runScheduleAt(3, tomorrow + "T18:00:00Z"), null);
+    const remaining = execFileSync(
+      process.execPath,
+      [
+        "-e",
+        `
+      const db = new (require("node:sqlite").DatabaseSync)("retention/deletions.sqlite");
+      console.log(db.prepare("SELECT COUNT(*) AS count FROM redactions").get().count);
+    `,
+      ],
+      { cwd, encoding: "utf8" },
+    );
+    assert.equal(Number(remaining), 0);
   },
 );

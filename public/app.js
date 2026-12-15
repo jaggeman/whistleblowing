@@ -185,10 +185,7 @@ function assignmentForm(id, label) {
 
 function retentionOverview(assigned, today) {
   page("Gallringsöversikt");
-  add(
-    "p",
-    "Här visas planerade gallringsdatum för dina tilldelade ärenden.",
-  );
+  add("p", "Här visas planerade gallringsdatum för dina tilldelade ärenden.");
   const planned = assigned
     .filter((r) => r.purgeOn)
     .sort((a, b) => a.purgeOn.localeCompare(b.purgeOn));
@@ -277,6 +274,86 @@ async function inbox() {
   button("Uppdatera", inbox);
 }
 
+function rawOffset(text, selectionOffset) {
+  let index = 0;
+  for (let offset = 0; offset < selectionOffset; offset++) {
+    // A textarea displays CRLF as one line break. The server stores the original.
+    if (text[index] === "\r" && text[index + 1] === "\n") index++;
+    index++;
+  }
+  return index;
+}
+
+function showRedaction(record) {
+  page("Ta bort en uppgift");
+  add("p", "Välj textfält och markera den uppgift som ska tas bort.");
+  const content = {
+    title: { label: "Rubrik", text: record.title },
+    description: { label: "Beskrivning", text: record.description },
+  };
+  record.messages.forEach((message, index) => {
+    content["message:" + index] = {
+      label: "Meddelande " + (index + 1) + " · " + stamp(message.at),
+      text: message.text,
+    };
+  });
+  const f = add("form", "");
+  const fieldLabel = add("label", "Textfält", f);
+  const fields = add("select", "", fieldLabel);
+  for (const [target, { label }] of Object.entries(content))
+    add("option", label, fields).value = target;
+  const textLabel = add("label", "Originaltext", f);
+  const original = add("textarea", "", textLabel);
+  original.readOnly = true;
+  original.spellcheck = false;
+  const preview = add("p", "", f);
+  preview.setAttribute("aria-live", "polite");
+  const submit = add("button", "Ta bort markerad text", f);
+  let selection;
+  function showSelection() {
+    const { text } = content[fields.value];
+    const start = rawOffset(text, original.selectionStart);
+    const end = rawOffset(text, original.selectionEnd);
+    selection = text.slice(start, end).trim() ? { start, end } : null;
+    preview.textContent = selection
+      ? "Resultat efter borttagning\n" +
+        text.slice(0, start) +
+        "[Uppgift borttagen]" +
+        text.slice(end)
+      : "Markera en del av texten för att förhandsgranska ändringen.";
+    submit.disabled = !selection;
+  }
+  function showOriginal() {
+    original.value = content[fields.value].text;
+    original.setSelectionRange(0, 0);
+    showSelection();
+  }
+  fields.onchange = showOriginal;
+  original.onselect = showSelection;
+  original.onkeyup = showSelection;
+  original.onmouseup = showSelection;
+  showOriginal();
+  f.onsubmit = (event) => {
+    event.preventDefault();
+    if (!selection) return;
+    const target = fields.value;
+    const { start, end } = selection;
+    run(async () =>
+      show(
+        record.id,
+        await api("/redact", {
+          id: record.id,
+          version: record.redactionVersions[target],
+          target,
+          start: String(start),
+          end: String(end),
+        }),
+      ),
+    );
+  };
+  button("Tillbaka till ärendet", () => show(record.id));
+}
+
 const auditLabels = {
   assign: "Tilldelade ärendet",
   transfer: "Lämnade över ärendet",
@@ -288,6 +365,7 @@ const auditLabels = {
   acknowledge: "Bekräftade mottagandet",
   "omit-acknowledgement": "Registrerade utebliven bekräftelse",
   feedback: "Lämnade återkoppling",
+  redact: "Tog bort uppgift ur ärendet",
 };
 async function showAudit(id) {
   const entries = await api("/audit", { id });
@@ -405,6 +483,7 @@ async function show(id, data) {
     );
   button("Hämta senaste svar", () => show(id));
   if (staff) {
+    button("Ta bort en uppgift", () => showRedaction(r));
     showClosure(r);
     add("h2", "Överlämning");
     assignmentForm(id, "Lämna över ärendet");

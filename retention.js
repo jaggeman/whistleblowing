@@ -52,7 +52,9 @@ function attach() {
     }
     db.exec(`PRAGMA ${schema}.synchronous = FULL`);
   }
-  db.exec("PRAGMA main.secure_delete = ON");
+  db.exec(
+    "PRAGMA main.secure_delete = ON; PRAGMA deletion_register.secure_delete = ON",
+  );
 }
 
 function transaction(fn) {
@@ -97,7 +99,14 @@ function connect() {
     db.exec(`
       CREATE TABLE IF NOT EXISTS deletion_register.schedule (
         slot INTEGER PRIMARY KEY CHECK(slot=1), completed_on TEXT NOT NULL
-      )
+      );
+      CREATE TABLE IF NOT EXISTS deletion_register.redactions (
+        sequence INTEGER PRIMARY KEY, case_hash TEXT NOT NULL, target TEXT NOT NULL,
+        prior_version TEXT NOT NULL, start_offset INTEGER NOT NULL, end_offset INTEGER NOT NULL
+      );
+      CREATE INDEX IF NOT EXISTS deletion_register.redactions_case
+        ON redactions(case_hash, sequence)
+
     `);
   });
 }
@@ -108,17 +117,117 @@ function removeCase(id) {
   db.prepare("DELETE FROM cases WHERE id=?").run(id);
 }
 
+const removedText = "[Uppgift borttagen]";
+
+function textField(record, target) {
+  if (target === "title" || target === "description") {
+    return { container: record, key: target };
+  }
+  if (/^message:(?:0|[1-9]\d{0,2})$/.test(target)) {
+    const message = record.messages[Number(target.slice(8))];
+    if (message) return { container: message, key: "text" };
+  }
+  return null;
+}
+
+function textVersion(id, target, text) {
+  return vault.retentionHash(JSON.stringify(["redaction", id, target, text]));
+}
+
+function redactableVersions(record) {
+  const versions = {};
+  for (const target of [
+    "title",
+    "description",
+    ...record.messages.map((_, i) => "message:" + i),
+  ]) {
+    const { container, key } = textField(record, target);
+    versions[target] = textVersion(record.id, target, container[key]);
+  }
+  return versions;
+}
+
+function splitsSurrogate(text, offset) {
+  const preceding = text.charCodeAt(offset - 1);
+  const following = text.charCodeAt(offset);
+  return (
+    preceding >= 0xd800 &&
+    preceding <= 0xdbff &&
+    following >= 0xdc00 &&
+    following <= 0xdfff
+  );
+}
+const replaceRange = (text, start, end) =>
+  text.slice(0, start) + removedText + text.slice(end);
+
+function redact(record, { target, version, start, end }) {
+  const field = textField(record, target);
+  if (!field || !/^\d{1,5}$/.test(start) || !/^\d{1,5}$/.test(end)) return 400;
+  const { container, key } = field;
+  const text = container[key];
+  if (textVersion(record.id, target, text) !== version) return 409;
+  const from = Number(start);
+  const to = Number(end);
+  if (
+    from >= to ||
+    to > text.length ||
+    splitsSurrogate(text, from) ||
+    splitsSurrogate(text, to)
+  )
+    return 400;
+  const edited = replaceRange(text, from, to);
+  if (!text.slice(from, to).trim() || edited === text) return 400;
+  db.prepare(
+    `
+    INSERT INTO deletion_register.redactions(case_hash, target, prior_version, start_offset, end_offset)
+    VALUES (?, ?, ?, ?, ?)
+  `,
+  ).run(caseHash(record.id), target, version, from, to);
+  container[key] = edited;
+  return 200;
+}
+
 function reconcile() {
   return transaction(() => {
     const found = db.prepare(
       "SELECT 1 FROM deletion_register.removed WHERE case_hash=?",
     );
+    const patches = db.prepare(`
+      SELECT target, prior_version, start_offset, end_offset
+      FROM deletion_register.redactions WHERE case_hash=? ORDER BY sequence
+    `);
+    const save = db.prepare("UPDATE cases SET payload=? WHERE id=?");
     const cases = db.prepare("SELECT id FROM cases").all();
     let removed = 0;
     for (const { id } of cases) {
-      if (!found.get(caseHash(id))) continue;
-      removeCase(id);
-      removed++;
+      const digest = caseHash(id);
+      if (found.get(digest)) {
+        removeCase(id);
+        removed++;
+        continue;
+      }
+      const rules = patches.all(digest);
+      if (!rules.length) continue;
+      const { payload } = db
+        .prepare("SELECT payload FROM cases WHERE id=?")
+        .get(id);
+      const record = vault.open(id, payload);
+      let changed = false;
+      for (const rule of rules) {
+        const field = textField(record, rule.target);
+        if (!field) continue;
+        const { container, key } = field;
+        const current = container[key];
+        if (textVersion(id, rule.target, current) !== rule.prior_version)
+          continue;
+        container[key] = replaceRange(
+          current,
+          rule.start_offset,
+          rule.end_offset,
+        );
+        changed = true;
+      }
+      if (changed) save.run(vault.seal(id, record), id);
     }
     return removed;
   });
@@ -161,8 +270,13 @@ function deletePlanned({ cutoff, cases }) {
   const mark = db.prepare(
     "INSERT OR IGNORE INTO deletion_register.removed VALUES (?, ?)",
   );
+  const clearRedactions = db.prepare(
+    "DELETE FROM deletion_register.redactions WHERE case_hash=?",
+  );
   for (const { id } of cases) {
-    mark.run(caseHash(id), cutoff);
+    const digest = caseHash(id);
+    mark.run(digest, cutoff);
+    clearRedactions.run(digest);
     removeCase(id);
   }
   return { cutoff, deleted: cases.length };
@@ -229,6 +343,8 @@ module.exports = {
   initialize,
   preview,
   reconcile,
+  redact,
+  redactableVersions,
   runScheduled,
   startSchedule,
 };

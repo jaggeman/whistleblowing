@@ -90,12 +90,14 @@ Run `docker compose --env-file .env.local down` to stop. Cases remain in `data/`
 
 **Why won't the portal open?** Check Docker and run `docker compose --env-file .env.local ps`. For port conflicts or exhausted Docker address pools, see [configuration](docs/HOSTING.en.md#configuration).
 
+**Can individual information be removed?** Yes. The assigned handler can select text in the title, description or a message and remove it. See [targeted removal](docs/HOSTING.en.md#remove-information-from-a-case).
+
 ## Roadmap
 
 Suggested priorities with no committed release dates.
 
 1. **Security** – account administration, stronger abuse prevention and independent review.
-2. **Case handling** – selective redaction and longer audit history for authorized handlers, multiple channels, delegation, reminders and notifications.
+2. **Case handling** – longer audit history for authorized handlers, multiple channels, delegation, reminders and notifications.
 3. **Reporting** – attachments with metadata handling, more languages and portal customization.
 
 ## Develop and contribute

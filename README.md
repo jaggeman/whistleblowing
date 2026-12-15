@@ -90,12 +90,14 @@ Stoppa med `docker compose --env-file .env.local down`. Ärendena finns kvar i `
 
 **Varför öppnas inte sidan?** Kontrollera att Docker körs och att `docker compose --env-file .env.local ps` visar tjänsten. Om porten redan används eller Docker saknar lediga nät, se [konfiguration och felsökning](HOSTING.md#konfiguration).
 
+**Kan en uppgift tas bort ur en rapport?** Ja. Den tilldelade handläggaren kan markera text i rubriken, beskrivningen eller ett meddelande och ta bort just den uppgiften. [Så fungerar riktad borttagning](HOSTING.md#ta-bort-en-uppgift-ur-ett-ärende).
+
 ## Planerad utveckling
 
 Föreslagen ordning för fortsatt arbete. Inga leveransdatum är satta.
 
 1. **Säkerhet** – användarhantering, bättre skydd mot missbruk och oberoende granskning.
-2. **Hantering av ärenden** – selektiv radering och längre historik för behöriga, flera kanaler, delegering, påminnelser och aviseringar.
+2. **Hantering av ärenden** – längre historik för behöriga, flera kanaler, delegering, påminnelser och aviseringar.
 3. **Rapportering** – bilagor med metadatahantering, fler språk och anpassning av portalen.
 
 ## Utveckla och bidra

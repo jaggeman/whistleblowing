@@ -19,7 +19,7 @@ Varje installation har **en organisation, en kanal och en handläggarnyckel**. G
 
 | Rapportören skickar en rapport | Handläggaren följer upp |
 | --- | --- |
-| [![Rapportformulär med ett påhittat inköpsärende](docs/images/rapport.png)](docs/images/rapport.png) | [![Samma ärende med status Utreds och en följdfråga](docs/images/handlaggning.png)](docs/images/handlaggning.png) |
+| [![Rapportformulär med ett påhittat inköpsärende](docs/images/rapport.png)](docs/images/rapport.png) | [![Samma ärende med status Utreds, mottagningsbekräftelse och återkoppling](docs/images/handlaggning.png)](docs/images/handlaggning.png) |
 
 Klicka på en bild för att se den i full storlek.
 
@@ -55,8 +55,8 @@ När tjänsten `portal` visar `Up` kan du öppna adresserna nedan på samma dato
 1. **Skicka.** Öppna [rapportörens portal](http://127.0.0.1:8080). Välj **Skriftligt**. Skriv exempelvis *Avvikelse i inköpsrutinen* och *Två testbeställningar saknar ett andra godkännande*. Välj **Skicka rapport**.
 2. **Spara båda uppgifterna.** Anteckna ärendenumret och koden på en säker plats innan du väljer **Avsluta**. Koden visas bara en gång.
 3. **Byt roll.** Öppna [handläggarvyn](http://127.0.0.1:8081) i ett annat fönster. Kör `cat secrets/admin` i en privat terminal i projektmappen. Klistra in nyckeln i **Handläggarnyckel** och välj **Visa ärenden**. Låt filen `secrets/key` vara orörd. Den behövs för att läsa databasen.
-4. **Svara.** Öppna rapporten, välj **Utreds** och **Spara status**. Skriv *Vilken avdelning gäller det?* under **Nytt meddelande** och välj **Skicka meddelande**.
-5. **Kontrollera resultatet.** Gå tillbaka till rapportörens fönster. Välj **Följ upp ett ärende**, fyll i båda uppgifterna och välj **Öppna**. Nu ska du se **Utreds** och handläggarens fråga. Svara och välj **Hämta senaste svar** i handläggarens fönster. Logga sedan ut i båda fönstren.
+4. **Svara.** Öppna rapporten och välj **Bekräfta mottagandet**. Välj **Utreds** och **Spara status**. Skriv *Vi har gått igenom beställningarna och följer upp varför godkännandet saknades* och välj **Lämna återkoppling**.
+5. **Kontrollera resultatet.** Gå tillbaka till rapportörens fönster. Välj **Följ upp ett ärende**, fyll i båda uppgifterna och välj **Öppna**. Nu ska du se **Utreds**, mottagningsbekräftelsen och handläggarens återkoppling. Svara och välj **Hämta senaste svar** i handläggarens fönster. Logga sedan ut i båda fönstren.
 
 ### 4. Stoppa och starta igen
 
@@ -70,7 +70,7 @@ Stoppa med `docker compose --env-file .env.local down`. Ärendena finns kvar i `
 
 **Får jag ett mejl eller telefonsamtal?** Inga aviseringar skickas. Öppna ärendet igen för att läsa svar. Vid en samtalsbegäran kommer ni själva överens om kontaktväg i tråden.
 
-**Vad betyder datumen?** Handläggaren ser planeringsdatum 7 dagar och 3 månader från mottagandet. Beräkningen använder UTC och kan hamna i följande månad vid månadsskiften. Kontrollera tidsfrister manuellt.
+**Vad betyder datumen?** Bekräfta i ärendet inom sju dagar när bekräftelse ska lämnas. Fristen för återkoppling räknas från bekräftelsen. När den uteblir av andra skäl än att rapportören avsagt sig den visas en frist räknad från sju dagar efter mottagandet. Om rapportören avsagt sig bekräftelse behöver handläggaren bedöma tidpunkten manuellt. Använd **Lämna återkoppling** för att dokumentera åtgärder och skäl. Rapportören ser bekräftelse och återkoppling i portalen.
 
 **Raderas stängda ärenden?** Nej. Båda kan läsa tråden. Handläggaren kan öppna den igen för nya meddelanden. Automatisk gallring saknas.
 

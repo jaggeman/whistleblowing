@@ -16,6 +16,18 @@ test("validation and PIN hashing", async () => {
   assert.equal((await wb.verifyAccessPin(a, "abc")).match, true);
   assert.equal((await wb.verifyAccessPin(null, "abc")).match, false);
 });
+test("feedback deadline clamps the day at the end of the target month", () => {
+  for (const [from, to] of [
+    ["2023-11-30", "2024-02-29"],
+    ["2024-11-30", "2025-02-28"],
+    ["2025-12-31", "2026-03-31"],
+  ]) {
+    assert.equal(
+      wb.computeFeedbackDeadline(new Date(from)).toISOString(),
+      to + "T00:00:00.000Z",
+    );
+  }
+});
 test(
   "submit, isolate, exchange messages, close and restart",
   { timeout: 15000 },
@@ -73,7 +85,27 @@ test(
     await start();
     assert.equal((await fetch(portal + "/secrets/key")).status, 404);
     await post(portal + "/submit", { title: "x" }, 400);
-    await post(portal + "/submit", { title: "meeting", type: "oral" });
+    const oral = await post(portal + "/submit", {
+      title: "meeting",
+      type: "oral",
+    });
+    const oralAdmin = { token, id: oral.id };
+    const waived = await post(staff + "/omit-acknowledgement", {
+      ...oralAdmin,
+      reason: "declined",
+    });
+    assert.equal(waived.feedbackDue, null);
+    await post(staff + "/acknowledge", oralAdmin, 409);
+    const hidden = await post(portal + "/case", oral);
+    assert.ok(!("acknowledgementOmission" in hidden));
+    const risk = await post(staff + "/omit-acknowledgement", {
+      ...oralAdmin,
+      reason: "identity-risk",
+    });
+    assert.equal(
+      risk.feedbackDue,
+      wb.computeFeedbackDeadline(new Date(risk.ackDue)).toISOString(),
+    );
     const auth = await post(portal + "/submit", {
       title: "private-example",
       description: "sample",
@@ -91,7 +123,31 @@ test(
     });
     assert.equal(r.messages[0].staff, false);
     assert.ok(!JSON.stringify(r).includes("accessPin"));
+    await post(portal + "/acknowledge", auth, 404);
+    await post(portal + "/feedback", { ...auth, text: "invalid" }, 404);
+    const pending = await post(staff + "/case", admin);
+    assert.equal(
+      pending.feedbackDue,
+      wb.computeFeedbackDeadline(new Date(pending.ackDue)).toISOString(),
+    );
+    const ack = await post(staff + "/acknowledge", admin);
+    assert.ok(ack.acknowledgedAt);
+    assert.equal(
+      ack.feedbackDue,
+      wb.computeFeedbackDeadline(new Date(ack.acknowledgedAt)).toISOString(),
+    );
+    assert.equal(
+      (await post(staff + "/acknowledge", admin)).acknowledgedAt,
+      ack.acknowledgedAt,
+    );
     await post(staff + "/message", { ...admin, text: "received" });
+    assert.equal((await post(staff + "/case", admin)).feedbackAt, undefined);
+    const feedback = await post(staff + "/feedback", {
+      ...admin,
+      text: "review complete",
+    });
+    assert.equal(feedback.messages[2].kind, "feedback");
+    assert.equal(feedback.feedbackAt, feedback.messages[2].at);
     await post(staff + "/status", { ...admin, status: "closed" });
     await stop();
     const bytes = fs.readFileSync(file("data/cases.sqlite"));
@@ -101,6 +157,8 @@ test(
     const after = await post(portal + "/case", auth);
     assert.equal(after.status, "closed");
     assert.equal(after.messages[1].text, "received");
+    assert.equal(after.messages[2].text, "review complete");
+    assert.ok(after.acknowledgedAt);
     await post(portal + "/message", { ...auth, text: "late" }, 409);
   },
 );

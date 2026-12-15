@@ -19,7 +19,7 @@ Each installation supports **one organization, one channel and one handler key**
 
 | Reporter submitting a report | Handler following up |
 | --- | --- |
-| [![Submission form with a fictional purchasing concern](docs/images/rapport.png)](docs/images/rapport.png) | [![Same case under investigation with a follow-up question](docs/images/handlaggning.png)](docs/images/handlaggning.png) |
+| [![Submission form with a fictional purchasing concern](docs/images/rapport.png)](docs/images/rapport.png) | [![Same case under investigation with acknowledgement and feedback](docs/images/handlaggning.png)](docs/images/handlaggning.png) |
 
 Select either screenshot to enlarge it.
 
@@ -55,8 +55,8 @@ When the `portal` service shows `Up`, open the addresses below on the same compu
 1. **Submit a report.** Open the [reporter portal](http://127.0.0.1:8080). Select **Skriftligt** for a written report. Enter *Purchasing procedure* under **Rubrik** and *Two test orders lack a second approval* under **Beskrivning**. Select **Skicka rapport**.
 2. **Save both credentials.** Record the case number (**Ärendenummer**) and code (**Kod**) somewhere private before selecting **Avsluta**. The portal shows the code only once.
 3. **Switch roles.** Open the [handler inbox](http://127.0.0.1:8081) in another window. Run `cat secrets/admin` in a private terminal in the project folder. Paste the key into **Handläggarnyckel** and select **Visa ärenden**. Keep `secrets/key` separate. It decrypts stored cases.
-4. **Reply.** Open the report, choose **Utreds** (under investigation) and select **Spara status**. Type *Which department was involved?* under **Nytt meddelande** and select **Skicka meddelande**.
-5. **Verify the exchange.** In the reporter window, select **Följ upp ett ärende**, enter both credentials and select **Öppna**. You should see **Utreds** and the question. Reply and select **Hämta senaste svar** in the handler window to see the response. Select **Logga ut** in both windows.
+4. **Reply.** Open the report and select **Bekräfta mottagandet** to acknowledge receipt. Choose **Utreds** (under investigation) and select **Spara status**. Enter *We reviewed the orders and are following up on why the approval was missing* and select **Lämna återkoppling** to send feedback.
+5. **Verify the exchange.** In the reporter window, select **Följ upp ett ärende**, enter both credentials and select **Öppna**. You should see **Utreds**, the acknowledgement and the feedback. Reply and select **Hämta senaste svar** in the handler window to see the response. Select **Logga ut** in both windows.
 
 ### 4. Stop and restart
 
@@ -70,7 +70,7 @@ Run `docker compose --env-file .env.local down` to stop. Cases remain in `data/`
 
 **Will I receive an email or a call?** There are no automatic notifications. Return to the case to check for replies. To request a conversation, choose **Begär ett samtal via ärendetråden** and arrange contact manually in the thread.
 
-**What do the dates mean?** The handler sees planning dates seven days and three months after receipt. The calculation uses UTC and may roll into the next month near month boundaries. Verify deadlines manually.
+**What do the dates mean?** Confirm receipt within seven days when acknowledgement is required. The feedback deadline runs from acknowledgement. If it is omitted for reasons other than the reporter declining it, the displayed deadline runs from seven days after receipt. When the reporter declines, the handler needs to assess timing manually. Use **Lämna återkoppling** to record follow-up actions and reasons. The reporter sees acknowledgement and feedback in the portal.
 
 **Does closing a case delete it?** No. Both parties can read it. The handler can reopen it for replies. There is no automatic deletion.
 

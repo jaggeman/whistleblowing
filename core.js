@@ -27,10 +27,12 @@ function validateReportType(raw) {
   return REPORT_TYPES.includes(rt) ? rt : "written";
 }
 const FEEDBACK_DEADLINE_MONTHS = 3;
-function computeFeedbackDeadline(createdAtDate) {
-  if (!createdAtDate || isNaN(createdAtDate.getTime())) return null;
-  const d = new Date(createdAtDate.getTime());
-  d.setUTCMonth(d.getUTCMonth() + FEEDBACK_DEADLINE_MONTHS);
+function computeFeedbackDeadline(referenceDate) {
+  if (!referenceDate || isNaN(referenceDate.getTime())) return null;
+  const d = new Date(referenceDate.getTime());
+  const day = d.getUTCDate();
+  d.setUTCMonth(d.getUTCMonth() + FEEDBACK_DEADLINE_MONTHS + 1, 0);
+  d.setUTCDate(Math.min(day, d.getUTCDate()));
   return d;
 }
 const ACKNOWLEDGEMENT_DEADLINE_DAYS = 7;

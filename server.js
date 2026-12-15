@@ -44,7 +44,17 @@ function check(ok, status = 400) {
   if (!ok) throw Object.assign(Error(), { status });
 }
 const date = () => new Date().toISOString();
-const visible = ({ auth, ...fields }) => fields;
+function visible({ auth, acknowledgementOmission, ...fields }, staff) {
+  if (!staff) return fields;
+  const ackDue = wb.computeAcknowledgementDeadline(new Date(fields.created));
+  let feedbackDue = null;
+  if (fields.acknowledgedAt) {
+    feedbackDue = wb.computeFeedbackDeadline(new Date(fields.acknowledgedAt));
+  } else if (acknowledgementOmission !== "declined") {
+    feedbackDue = wb.computeFeedbackDeadline(ackDue);
+  }
+  return { ...fields, acknowledgementOmission, ackDue, feedbackDue };
+}
 async function action(path, b, staff) {
   if (staff) {
     check(
@@ -81,7 +91,15 @@ async function action(path, b, staff) {
     return { id, pin };
   }
   check(
-    path === "/case" || path === "/message" || (staff && path === "/status"),
+    path === "/case" ||
+      path === "/message" ||
+      (staff &&
+        [
+          "/status",
+          "/acknowledge",
+          "/omit-acknowledgement",
+          "/feedback",
+        ].includes(path)),
     404,
   );
   check(/^[a-f0-9]{24}$/.test(b.id));
@@ -97,22 +115,31 @@ async function action(path, b, staff) {
     r.status = b.status;
     save(r);
   }
-  if (path === "/message") {
-    check(r.status !== "closed" && r.messages.length < 200, 409);
-    r.messages.push({
-      staff,
-      text: wb.validateMessageText(b.text),
-      at: date(),
-    });
+  if (path === "/acknowledge" && !r.acknowledgedAt) {
+    check(r.status !== "closed" && !r.acknowledgementOmission, 409);
+    r.acknowledgedAt = date();
     save(r);
   }
-  if (staff)
-    return {
-      ...visible(r),
-      ackDue: wb.computeAcknowledgementDeadline(new Date(r.created)),
-      feedbackDue: wb.computeFeedbackDeadline(new Date(r.created)),
-    };
-  return visible(r);
+  if (path === "/omit-acknowledgement") {
+    check(r.status !== "closed" && !r.acknowledgedAt, 409);
+    check(["declined", "identity-risk"].includes(b.reason));
+    r.acknowledgementOmission = b.reason;
+    save(r);
+  }
+  if (path === "/message" || path === "/feedback") {
+    check(r.status !== "closed" && r.messages.length < 200, 409);
+    const at = date();
+    const isFeedback = path === "/feedback";
+    r.messages.push({
+      staff,
+      ...(isFeedback ? { kind: "feedback" } : {}),
+      text: wb.validateMessageText(b.text),
+      at,
+    });
+    if (isFeedback) r.feedbackAt ??= at;
+    save(r);
+  }
+  return visible(r, staff);
 }
 const assets = {
   "/": ["index.html", "text/html"],

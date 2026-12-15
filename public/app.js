@@ -36,7 +36,7 @@ async function run(fn) {
     error.textContent =
       {
         403: "Kontrollera dina inloggningsuppgifter.",
-        409: "Tråden är stängd eller full.",
+        409: "Åtgärden går inte att utföra i ärendets nuvarande läge.",
         429: "För många försök. Vänta en minut.",
         400: "Kontrollera alla fält.",
       }[e.status] || "Något gick fel. Kontrollera anslutningen.";
@@ -178,14 +178,54 @@ async function show(id, data) {
   if (r.type === "oral")
     add("p", "Samtal önskas. Kom överens om kontaktväg i tråden.");
   add("article", r.description);
+  if (r.acknowledgedAt)
+    add("p", "Mottagandet bekräftades " + stamp(r.acknowledgedAt));
   if (staff) {
-    add(
-      "small",
-      "Planeringsdatum från mottagandet · Bekräftelse " +
-        stamp(r.ackDue) +
-        " · Återkoppling " +
-        stamp(r.feedbackDue),
-    );
+    const omissionLabels = {
+      declined: "Rapportören har avsagt sig bekräftelse",
+      "identity-risk": "Bekräftelse kan röja rapportörens identitet",
+    };
+    if (r.acknowledgementOmission)
+      add(
+        "p",
+        "Bekräftelse uteblir. " +
+          omissionLabels[r.acknowledgementOmission] +
+          ".",
+      );
+    if (!r.acknowledgedAt && !r.acknowledgementOmission) {
+      add("p", "Bekräfta senast " + stamp(r.ackDue));
+      if (r.status !== "closed") {
+        button("Bekräfta mottagandet", async () =>
+          show(id, await api("/acknowledge", { id })),
+        );
+        form(
+          [
+            [
+              "reason",
+              "Skäl att avstå från bekräftelse",
+              { "": "Välj skäl", ...omissionLabels },
+            ],
+          ],
+          "Registrera utebliven bekräftelse",
+          async (b) =>
+            show(id, await api("/omit-acknowledgement", { id, ...b })),
+        );
+      }
+    }
+    if (r.feedbackAt)
+      add("p", "Första återkopplingen lämnades " + stamp(r.feedbackAt));
+    if (r.feedbackDue) {
+      const label =
+        r.acknowledgedAt || r.acknowledgementOmission
+          ? "Återkopplingsfrist"
+          : "Återkopplingsfrist om bekräftelse uteblir";
+      add("p", label + " · " + stamp(r.feedbackDue));
+    } else {
+      add(
+        "p",
+        "Bedöm när återkoppling ska lämnas om rapportören avsagt sig bekräftelse.",
+      );
+    }
     const f = form(
       [["status", "Status", statuses]],
       "Spara status",
@@ -197,7 +237,13 @@ async function show(id, data) {
     const card = add("article", "");
     add(
       "small",
-      (m.staff ? "Handläggare" : "Rapportör") + " · " + stamp(m.at),
+      (m.kind === "feedback"
+        ? "Återkoppling"
+        : m.staff
+          ? "Handläggare"
+          : "Rapportör") +
+        " · " +
+        stamp(m.at),
       card,
     );
     add("p", m.text, card);
@@ -207,6 +253,19 @@ async function show(id, data) {
       [["text", "Nytt meddelande", "textarea", 3000]],
       "Skicka meddelande",
       async (b) => show(id, await api("/message", { id, ...b })),
+    );
+  if (staff && r.status !== "closed")
+    form(
+      [
+        [
+          "text",
+          "Åtgärder vid uppföljningen och skälen för dem",
+          "textarea",
+          3000,
+        ],
+      ],
+      "Lämna återkoppling",
+      async (b) => show(id, await api("/feedback", { id, ...b })),
     );
   button("Hämta senaste svar", () => show(id));
   if (staff) button("Alla ärenden", inbox);

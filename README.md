@@ -11,8 +11,8 @@ Här kan en organisation prova hur det fungerar att ta emot och följa upp rappo
 
 | Roll | Funktioner i dagens version |
 | --- | --- |
-| Rapportör | Skriv en rapport eller begär ett samtal. Följ status och svara på frågor i ärendets meddelandetråd. |
-| Handläggare | Läs inkomna rapporter, skicka svar, se planeringsdatum och ändra status mellan Öppet, Utreds, Åtgärdat och Stängt. |
+| Rapportör | Skriv en rapport, bifoga underlag eller begär ett samtal. Svara på mötesförslag och granska protokoll i ärendet. |
+| Handläggare | Hantera ärenden, se påminnelser, föreslå möten och dela protokoll för granskning. |
 | Driftansvarig | Kör portalen på egen dator eller server, välj organisationsnamn och säkerhetskopiera den lokala SQLite-databasen och nyckeln separat. |
 
 Varje installation har **en organisation, en kanal och individuella handläggarkonton**. Gränssnittet är på svenska. Inget molnkonto krävs för att köra portalen.
@@ -80,7 +80,7 @@ Stoppa med `docker compose --env-file .env.local down`. Ärendena finns kvar i `
 
 **Vad händer om jag tappar koden?** Den går inte att återställa. Handläggaren kan inte ta fram den åt dig.
 
-**Får jag ett mejl eller telefonsamtal?** Inga aviseringar skickas. Öppna ärendet igen för att läsa svar. Vid en samtalsbegäran kommer ni själva överens om kontaktväg i tråden.
+**Får jag ett mejl eller telefonsamtal?** Inga mejl skickas och inga samtal rings från portalen. Öppna ärendet igen för att läsa svar, hantera föreslagna tider och granska protokollet.
 
 **Vad betyder datumen?** Bekräfta i ärendet inom sju dagar när bekräftelse ska lämnas. Fristen för återkoppling räknas från bekräftelsen. När den uteblir av andra skäl än att rapportören avsagt sig den visas en frist räknad från sju dagar efter mottagandet. Om rapportören avsagt sig bekräftelse behöver handläggaren bedöma tidpunkten manuellt. Använd **Lämna återkoppling** för att dokumentera åtgärder och skäl. Rapportören ser bekräftelse och återkoppling i portalen.
 
@@ -90,15 +90,17 @@ Stoppa med `docker compose --env-file .env.local down`. Ärendena finns kvar i `
 
 **Varför öppnas inte sidan?** Kontrollera att Docker körs och att `docker compose --env-file .env.local ps` visar tjänsten. Om porten redan används eller Docker saknar lediga nät, se [konfiguration och felsökning](HOSTING.md#konfiguration).
 
-**Kan en uppgift tas bort ur en rapport?** Ja. Den tilldelade handläggaren kan markera text i rubriken, beskrivningen eller ett meddelande och ta bort just den uppgiften. [Så fungerar riktad borttagning](HOSTING.md#ta-bort-en-uppgift-ur-ett-ärende).
+**Kan en uppgift tas bort ur en rapport?** Ja. Den tilldelade handläggaren kan markera text i rubriken, beskrivningen, ett meddelande eller en intern avslutsanteckning och ta bort just den uppgiften. [Så fungerar riktad borttagning](HOSTING.md#ta-bort-en-uppgift-ur-ett-ärende).
+
+**Vilka bilagor kan jag lägga till?** Högst tre PDF-, PNG-, JPEG- eller TXT-filer per ärende, högst 512 KiB per fil. Filnamn och innehåll är tillgängliga för rapportören och den tilldelade handläggaren. Läs om [bilagor och metadata](HOSTING.md#ärendefunktioner).
 
 ## Planerad utveckling
 
 Föreslagen ordning för fortsatt arbete. Inga leveransdatum är satta.
 
 1. **Säkerhet** – användarhantering, bättre skydd mot missbruk och oberoende granskning.
-2. **Hantering av ärenden** – längre historik för behöriga, flera kanaler, delegering, påminnelser och aviseringar.
-3. **Rapportering** – bilagor med metadatahantering, fler språk och anpassning av portalen.
+2. **Hantering av ärenden** – längre historik för behöriga, flera kanaler, delegering och externa aviseringar.
+3. **Rapportering** – bilagekontroll, fler språk och anpassning av portalen.
 
 ## Utveckla och bidra
 

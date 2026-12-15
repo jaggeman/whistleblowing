@@ -138,4 +138,10 @@ Den tilldelade handläggaren kan välja **Ta bort en uppgift** i ett öppet elle
 
 Åtkomstloggen registrerar vem som tog bort en uppgift och när. Det separata gallringsregistret sparar textens position och ett nycklat fingeravtryck av textversionen. Det innehåller ingen borttagen text. Använd det senaste registret även efter en riktad borttagning. Äldre säkerhetskopior kan fortfarande innehålla krypterad originaltext. Håll dem åtkomstskyddade och hantera dem enligt er rutin. En återläsning tar också tillbaka åtkomstloggen från den valda säkerhetskopian.
 
-Funktionen gäller rapportens rubrik, beskrivning och meddelanden. Interna avslutsanteckningar omfattas inte.
+Funktionen gäller rubrik, beskrivning, meddelanden och interna avslutsanteckningar. Rapportören saknar åtkomst till interna anteckningar. Funktionens textmarkering omfattar inte bilagor eller mötesprotokoll.
+
+## Ärendefunktioner
+
+- **Muntlig rapportering.** I ett ärende med samtalsbegäran kan handläggaren föreslå ett fysiskt möte eller ett telefonsamtal. Den föreslagna tiden visas i respektive webbläsares lokala tid. Rapportören kan bekräfta eller be om en annan tid. Handläggaren delar ett skriftligt protokoll efter samtalet. Rapportören kan begära rättelse eller godkänna den aktuella versionen i portalen. Godkännandet registreras med tid i ärendet. Portalen bokar inga externa kalendrar och spelar inte in samtal. Inloggning med ärendekod ersätter inte en eventuell separat rutin för underskrift.
+- **Påminnelser.** Vyn **Mina ärenden** visar antal egna ärenden med förfallna frister eller frister inom sju dagar för mottagningsbekräftelse och återkoppling. Fördelare ser också antalet ärenden som saknar aktiv handläggare. Sammanfattningen visas i portalen vid öppning och uppdatering av vyn. Inga mejl eller externa aviseringar skickas.
+- **Bilagor.** Rapportören och tilldelad handläggare kan lägga till högst tre filer per öppet ärende. PDF, PNG, JPEG och UTF-8-kodad text stöds, högst 512 KiB per fil. Portalen kontrollerar format, lagrar fil och filnamn krypterat och levererar filen som en nedladdning. Filer söks inte igenom efter skadlig kod och metadata tas inte bort automatiskt. Be den som laddar upp kontrollera både filnamn och metadata. Bilagorna raderas tillsammans med ärendet och tas bort vid återläsning om ärendet redan gallrats.

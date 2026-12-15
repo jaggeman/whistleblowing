@@ -6,6 +6,7 @@ const staffAuth = require("./staff");
 const { db } = staffAuth;
 const vault = require("./vault");
 const retention = require("./retention");
+const workflow = require("./case-workflow");
 retention.connect();
 retention.reconcile();
 const open = (row) => (row ? vault.open(row.id, row.payload) : null);
@@ -19,7 +20,8 @@ function check(ok, status = 400) {
 }
 const date = () => new Date().toISOString();
 function visible({ auth, acknowledgementOmission, closure, ...fields }, staff) {
-  if (!staff) return fields;
+  const files = workflow.fileList(fields.id);
+  if (!staff) return { ...fields, files };
   const ackDue = wb.computeAcknowledgementDeadline(new Date(fields.created));
   let feedbackDue = null;
   if (fields.acknowledgedAt) {
@@ -31,7 +33,8 @@ function visible({ auth, acknowledgementOmission, closure, ...fields }, staff) {
     ...fields,
     acknowledgementOmission,
     closure,
-    redactionVersions: retention.redactableVersions(fields),
+    redactionVersions: retention.redactableVersions({ ...fields, closure }),
+    files,
     ackDue,
     feedbackDue,
     today: date().slice(0, 10),
@@ -49,7 +52,7 @@ function staffAction(path, b, actor) {
     return {};
   }
   if (path === "/list") {
-    const assigned = db
+    const owned = db
       .prepare(
         `
       SELECT c.* FROM assignments a JOIN cases c ON c.id=a.case_id
@@ -57,10 +60,14 @@ function staffAction(path, b, actor) {
     `,
       )
       .all(actor.username)
-      .map((row) => {
-        const { id, title, status, created, closure } = open(row);
-        return { id, title, status, created, purgeOn: closure?.purgeOn };
-      });
+      .map(open);
+    const assigned = owned.map(({ id, title, status, created, closure }) => ({
+      id,
+      title,
+      status,
+      created,
+      purgeOn: closure?.purgeOn,
+    }));
     const queue = actor.dispatcher
       ? db
           .prepare(
@@ -77,6 +84,7 @@ function staffAction(path, b, actor) {
       assigned,
       queue,
       handlers: staffAuth.directory(),
+      reminders: workflow.reminders(owned, queue.length),
       today: date().slice(0, 10),
     };
   }
@@ -134,6 +142,18 @@ function staffAction(path, b, actor) {
   return record;
 }
 
+function inTransaction(fn) {
+  db.exec("BEGIN IMMEDIATE");
+  try {
+    const result = fn();
+    db.exec("COMMIT");
+    return result;
+  } catch (error) {
+    db.exec("ROLLBACK");
+    throw error;
+  }
+}
+
 async function action(path, b, staff) {
   if (staff) {
     if (path === "/login") {
@@ -141,17 +161,11 @@ async function action(path, b, staff) {
       check(session, 403);
       return session;
     }
-    db.exec("BEGIN IMMEDIATE");
-    try {
+    return inTransaction(() => {
       const actor = staffAuth.authenticate(b.token);
       check(actor, 403);
-      const response = staffAction(path, b, actor);
-      db.exec("COMMIT");
-      return response;
-    } catch (error) {
-      db.exec("ROLLBACK");
-      throw error;
-    }
+      return staffAction(path, b, actor);
+    });
   } else if (path === "/submit") {
     const type = wb.validateReportType(b.type);
     const title = wb.validateCaseTitle(b.title),
@@ -172,11 +186,25 @@ async function action(path, b, staff) {
     db.prepare("INSERT INTO cases VALUES (?,?)").run(id, seal(record));
     return { id, pin };
   }
-  check(path === "/case" || path === "/message", 404);
+  check(
+    [
+      "/case",
+      "/message",
+      ...workflow.publicOralPaths,
+      ...workflow.filePaths,
+    ].includes(path),
+    404,
+  );
   check(/^[a-f0-9]{24}$/.test(b.id));
   const result = await wb.verifyAccessPin(read(b.id)?.auth, b.pin);
   check(result.match, 403);
-  return changeCase(path, b, null);
+  return inTransaction(() => {
+    const response = changeCase(path, b, null);
+    if ([...workflow.publicOralPaths, ...workflow.filePaths].includes(path)) {
+      audit(b.id, "Rapportör", path.slice(1));
+    }
+    return response;
+  });
 }
 
 function changeCase(path, b, handler) {
@@ -190,12 +218,20 @@ function changeCase(path, b, handler) {
       "/acknowledge",
       "/omit-acknowledgement",
       "/feedback",
+      ...workflow.oralPaths,
+      ...workflow.filePaths,
     ].includes(path),
     404,
   );
   // Re-read after asynchronous verification. No awaits during mutation.
   const r = read(b.id);
   check(r, 403);
+  if (workflow.oralPaths.includes(path)) {
+    workflow.changeOralReport(path, r, b, staff);
+    save(r);
+  }
+  if (path === "/file-upload") workflow.upload(r, b, staff);
+  if (path === "/file-download") return workflow.download(r, b.file);
   if (path === "/status") {
     check(wb.CASE_STATUSES.includes(b.status));
     check(b.status !== "closed", 409);
@@ -306,11 +342,13 @@ function listen(staff, port) {
         check(++attempts <= 90 && active < 4, 429);
         active++;
         counted = true;
+        const bodyLimit =
+          req.url === "/file-upload" ? workflow.fileBodyLimit : 40000;
         let size = 0;
         const chunks = [];
         for await (const chunk of req) {
           size += chunk.length;
-          check(size <= 40000, 413);
+          check(size <= bodyLimit, 413);
           chunks.push(chunk);
         }
         const b = JSON.parse(Buffer.concat(chunks).toString());

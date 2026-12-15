@@ -11,8 +11,8 @@ Use this project to evaluate how your organization could receive and follow up o
 
 | Role | Available today |
 | --- | --- |
-| Reporter | Write a report or request a conversation. Check the status and reply to questions in a case thread. |
-| Case handler | Review reports, send replies, see planning dates and change the status to open, under investigation, resolved or closed. |
+| Reporter | Write a report, attach supporting files or request a conversation. Respond to proposed times and review the meeting record. |
+| Case handler | Handle assigned cases, see reminders, propose meetings and share written records for review. |
 | Operator | Run the portal on your computer or server, set the organization name and back up the local SQLite database and encryption key separately. |
 
 Each installation supports **one organization, one channel and individual handler accounts**. The interface is in Swedish. The steps below use the Swedish labels you will see on screen. Running the portal requires no cloud account.
@@ -80,7 +80,7 @@ Run `docker compose --env-file .env.local down` to stop. Cases remain in `data/`
 
 **Can I recover a lost code?** No. The handler cannot retrieve it either.
 
-**Will I receive an email or a call?** There are no automatic notifications. Return to the case to check for replies. To request a conversation, choose **Begär ett samtal via ärendetråden** and arrange contact manually in the thread.
+**Will I receive an email or a call?** The portal sends no email and places no calls. Return to the case to check for replies, respond to a proposed time or review the record.
 
 **What do the dates mean?** Confirm receipt within seven days when acknowledgement is required. The feedback deadline runs from acknowledgement. If it is omitted for reasons other than the reporter declining it, the displayed deadline runs from seven days after receipt. When the reporter declines, the handler needs to assess timing manually. Use **Lämna återkoppling** to record follow-up actions and reasons. The reporter sees acknowledgement and feedback in the portal.
 
@@ -90,15 +90,17 @@ Run `docker compose --env-file .env.local down` to stop. Cases remain in `data/`
 
 **Why won't the portal open?** Check Docker and run `docker compose --env-file .env.local ps`. For port conflicts or exhausted Docker address pools, see [configuration](docs/HOSTING.en.md#configuration).
 
-**Can individual information be removed?** Yes. The assigned handler can select text in the title, description or a message and remove it. See [targeted removal](docs/HOSTING.en.md#remove-information-from-a-case).
+**Can individual information be removed?** Yes. The assigned handler can select text in the title, description, a message or an internal closure note and remove it. See [targeted removal](docs/HOSTING.en.md#remove-information-from-a-case).
+
+**Which files can I attach?** Up to three PDF, PNG, JPEG or TXT files per case and 512 KiB per file. The reporter and the assigned handler can access the filenames and contents. See [attachments and metadata](docs/HOSTING.en.md#case-features).
 
 ## Roadmap
 
 Suggested priorities with no committed release dates.
 
 1. **Security** – account administration, stronger abuse prevention and independent review.
-2. **Case handling** – longer audit history for authorized handlers, multiple channels, delegation, reminders and notifications.
-3. **Reporting** – attachments with metadata handling, more languages and portal customization.
+2. **Case handling** – longer audit history for authorized handlers, multiple channels, delegation and external notifications.
+3. **Reporting** – attachment checks, more languages and portal customization.
 
 ## Develop and contribute
 

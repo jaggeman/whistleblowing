@@ -112,6 +112,7 @@ function connect() {
 }
 
 function removeCase(id) {
+  db.prepare("DELETE FROM case_files WHERE case_id=?").run(id);
   db.prepare("DELETE FROM case_audit WHERE case_id=?").run(id);
   db.prepare("DELETE FROM assignments WHERE case_id=?").run(id);
   db.prepare("DELETE FROM cases WHERE id=?").run(id);
@@ -120,6 +121,8 @@ function removeCase(id) {
 const removedText = "[Uppgift borttagen]";
 
 function textField(record, target) {
+  if (target === "closure-note" && record.closure)
+    return { container: record.closure, key: "note" };
   if (target === "title" || target === "description") {
     return { container: record, key: target };
   }
@@ -139,6 +142,7 @@ function redactableVersions(record) {
   for (const target of [
     "title",
     "description",
+    ...(record.closure ? ["closure-note"] : []),
     ...record.messages.map((_, i) => "message:" + i),
   ]) {
     const { container, key } = textField(record, target);

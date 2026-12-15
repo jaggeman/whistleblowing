@@ -152,6 +152,93 @@ test(
       403,
     );
     await post(staff + "/assign", { ...oralAdmin, recipient: "eva" });
+    assert.equal(intake.reminders.unassigned, 1);
+    assert.equal(
+      (await post(staff + "/list", { token })).reminders.acknowledgement,
+      1,
+    );
+    assert.equal(
+      (await post(staff + "/list", { token: kimToken })).reminders.unassigned,
+      0,
+    );
+    const meetingTime = new Date(Date.now() + 86400000);
+    meetingTime.setUTCSeconds(0, 0);
+    const meeting = await post(staff + "/meeting-propose", {
+      ...oralAdmin,
+      time: meetingTime.toISOString(),
+      revision: "",
+      mode: "in-person",
+      instructions: "Meet in the test room.",
+    });
+    const answer = {
+      ...oral,
+      revision: meeting.meeting.id,
+      answer: "accepted",
+    };
+    await post(staff + "/meeting-answer", { ...answer, token }, 403);
+    await post(
+      portal + "/meeting-answer",
+      { ...answer, revision: "stale" },
+      409,
+    );
+    assert.equal(
+      (await post(portal + "/meeting-answer", answer)).meeting.state,
+      "accepted",
+    );
+    const protocol = await post(staff + "/protocol-share", {
+      ...oralAdmin,
+      revision: "",
+      text: "First fictional protocol.",
+    });
+    const review = { ...oral, revision: protocol.protocol.id };
+    await post(portal + "/protocol-review", {
+      ...review,
+      answer: "correction-requested",
+      correction: "Correct test detail.",
+    });
+    const revised = await post(staff + "/protocol-share", {
+      ...oralAdmin,
+      revision: protocol.protocol.id,
+      text: "Corrected fictional protocol.",
+    });
+    await post(
+      portal + "/protocol-review",
+      { ...review, answer: "approved" },
+      409,
+    );
+    const approved = await post(portal + "/protocol-review", {
+      ...review,
+      revision: revised.protocol.id,
+      answer: "approved",
+    });
+    assert.equal(approved.protocol.state, "approved");
+    await post(
+      staff + "/protocol-share",
+      {
+        ...oralAdmin,
+        revision: revised.protocol.id,
+        text: "Attempt to replace approved text.",
+      },
+      409,
+    );
+    const data = Buffer.from("file fixture".repeat(4200)).toString("base64");
+    const upload = { ...oral, name: "test.txt", data };
+    await post(portal + "/file-upload", { ...upload, name: "test.png" }, 415);
+    const withFile = await post(portal + "/file-upload", upload);
+    assert.equal(withFile.files.length, 1);
+    assert.equal(withFile.files[0].name, "test.txt");
+    assert.ok(!JSON.stringify(withFile).includes(data));
+    const uploadedFile = withFile.files[0].id;
+    const retrieved = await post(staff + "/file-download", {
+      ...oralAdmin,
+      file: uploadedFile,
+    });
+    assert.equal(retrieved.data, data);
+    await post(
+      staff + "/file-download",
+      { ...oralAdmin, file, token: kimToken },
+      403,
+    );
     const waived = await post(staff + "/omit-acknowledgement", {
       ...oralAdmin,
       reason: "declined",
@@ -254,6 +341,17 @@ test(
       purgeOn: now,
       recordedAt: closed.closure.recordedAt,
     });
+    const privateRemoval = await post(staff + "/redact", {
+      ...admin,
+      target: "closure-note",
+      version: closed.redactionVersions["closure-note"],
+      start: "0",
+      end: "4",
+    });
+    assert.equal(privateRemoval.closure.note, "[Uppgift borttagen] closure");
+    const reporterView = await post(portal + "/case", auth);
+    assert.equal(reporterView.closure, undefined);
+    assert.equal(reporterView.redactionVersions, undefined);
     const listing = await post(staff + "/list", { token });
     assert.equal(listing.assigned.find((r) => r.id === auth.id).purgeOn, now);
     assert.equal((await post(portal + "/case", auth)).closure, undefined);
@@ -398,7 +496,7 @@ test(
         `
       const db = new (require("node:sqlite").DatabaseSync)("data/cases.sqlite");
       const [a, b] = process.argv.slice(1);
-      console.log(JSON.stringify(["cases", "assignments", "case_audit"].map((table) =>
+      console.log(JSON.stringify(["cases", "assignments", "case_audit", "case_files"].map((table) =>
         db.prepare("SELECT COUNT(*) AS count FROM " + table +
           " WHERE " + (table === "cases" ? "id" : "case_id") + " IN (?, ?)").get(a,b).count
       )));
@@ -408,7 +506,7 @@ test(
       ],
       { cwd, encoding: "utf8" },
     );
-    assert.deepEqual(JSON.parse(counts), [0, 0, 0]);
+    assert.deepEqual(JSON.parse(counts), [0, 0, 0, 0]);
 
     // Back up case data before targeted removals. Store no original text in the register.
     const msg =

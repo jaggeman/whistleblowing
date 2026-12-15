@@ -8,6 +8,10 @@ const db = new DatabaseSync("data/cases.sqlite");
 db.exec(`
   PRAGMA busy_timeout=5000;
   CREATE TABLE IF NOT EXISTS cases (id TEXT PRIMARY KEY, payload BLOB NOT NULL);
+  CREATE TABLE IF NOT EXISTS case_files (
+    case_id TEXT NOT NULL, file_id TEXT NOT NULL, metadata BLOB NOT NULL, payload BLOB NOT NULL,
+    PRIMARY KEY (case_id, file_id)
+  );
   CREATE TABLE IF NOT EXISTS staff (
     username TEXT PRIMARY KEY, dispatcher INTEGER NOT NULL,
     credential BLOB NOT NULL, disabled INTEGER NOT NULL DEFAULT 0,

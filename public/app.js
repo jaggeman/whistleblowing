@@ -37,6 +37,8 @@ async function run(fn) {
       {
         403: "Kontrollera dina inloggningsuppgifter.",
         409: "Åtgärden går inte att utföra i ärendets nuvarande läge.",
+        413: "Filen är för stor eller tom.",
+        415: "Filformatet stöds inte.",
         429: "För många försök. Vänta en minut.",
         400: "Kontrollera alla fält.",
       }[e.status] || "Något gick fel. Kontrollera anslutningen.";
@@ -249,11 +251,27 @@ function showClosure(r) {
 }
 
 async function inbox() {
-  const { assigned, queue, handlers: directory, today } = await api("/list");
+  const {
+    assigned,
+    queue,
+    handlers: directory,
+    today,
+    reminders,
+  } = await api("/list");
   handlers = directory;
   page("Mina ärenden");
   button("Logga ut", signOut);
   button("Gallringsöversikt", () => retentionOverview(assigned, today));
+  add("h2", "Påminnelser");
+  add(
+    "p",
+    [
+      "Att fördela (" + reminders.unassigned + ")",
+      "Bekräftelser (" + reminders.acknowledgement + ")",
+      "Återkopplingar (" + reminders.feedback + ")",
+    ].join(" · "),
+  );
+  add("small", "Frister som har passerat eller infaller inom sju dagar.");
   if (!assigned.length) add("p", "Inga tilldelade ärenden.");
   for (const r of assigned)
     button(
@@ -290,6 +308,14 @@ function showRedaction(record) {
   const content = {
     title: { label: "Rubrik", text: record.title },
     description: { label: "Beskrivning", text: record.description },
+    ...(record.closure
+      ? {
+          "closure-note": {
+            label: "Intern avslutsanteckning",
+            text: record.closure.note,
+          },
+        }
+      : {}),
   };
   record.messages.forEach((message, index) => {
     content["message:" + index] = {
@@ -366,6 +392,12 @@ const auditLabels = {
   "omit-acknowledgement": "Registrerade utebliven bekräftelse",
   feedback: "Lämnade återkoppling",
   redact: "Tog bort uppgift ur ärendet",
+  "meeting-propose": "Föreslog en samtalstid",
+  "meeting-answer": "Svarade på en föreslagen tid",
+  "protocol-share": "Delade protokoll för granskning",
+  "protocol-review": "Granskade protokollet",
+  "file-upload": "Lade till en bilaga",
+  "file-download": "Hämtade en bilaga",
 };
 async function showAudit(id) {
   const entries = await api("/audit", { id });
@@ -381,12 +413,177 @@ async function showAudit(id) {
   button("Tillbaka till ärendet", () => show(id));
 }
 const stamp = (s) => new Date(s).toLocaleString("sv-SE");
+function showOral(record) {
+  const { id, meeting, protocol } = record;
+  const active = record.status !== "closed";
+  const update = async (path, fields) =>
+    show(id, await api(path, { id, ...fields }));
+  add("h2", "Muntlig rapportering");
+  if (meeting) {
+    const labels = {
+      proposed: "Föreslagen tid",
+      accepted: "Tid bekräftad av rapportören",
+      alternative: "Rapportören önskar en annan tid",
+    };
+    add(
+      "p",
+      labels[meeting.state] +
+        " · " +
+        stamp(meeting.time) +
+        " · " +
+        (meeting.mode === "in-person" ? "Fysiskt möte" : "Telefonsamtal"),
+    );
+    add("p", meeting.instructions);
+    if (
+      !staff &&
+      active &&
+      meeting.state === "proposed" &&
+      Date.parse(meeting.time) > Date.now()
+    ) {
+      button("Bekräfta tiden", () =>
+        update("/meeting-answer", { revision: meeting.id, answer: "accepted" }),
+      );
+      button("Be om en annan tid", () =>
+        update("/meeting-answer", {
+          revision: meeting.id,
+          answer: "alternative",
+        }),
+      );
+    }
+  } else {
+    add("p", "Ingen samtalstid har föreslagits.");
+  }
+  if (staff && active) {
+    form(
+      [
+        ["time", "Tid och datum (lokal tid)", "datetime-local"],
+        [
+          "mode",
+          "Samtalsform",
+          { "in-person": "Fysiskt möte", phone: "Telefonsamtal" },
+        ],
+        [
+          "instructions",
+          "Mötesplats eller instruktioner för samtalet",
+          "textarea",
+          3000,
+        ],
+      ],
+      "Föreslå en tid",
+      ({ time, ...fields }) =>
+        update("/meeting-propose", {
+          ...fields,
+          time: new Date(time).toISOString(),
+          revision: meeting?.id ?? "",
+        }),
+    );
+  }
+  if (protocol) {
+    const state = {
+      review: "Inväntar rapportörens granskning",
+      approved:
+        "Godkänt av rapportören " +
+        (protocol.reviewedAt ? stamp(protocol.reviewedAt) : ""),
+      "correction-requested": "Rapportören har begärt rättelse",
+    };
+    add("h3", "Protokoll");
+    add("p", state[protocol.state]);
+    add("article", protocol.text);
+    if (protocol.correction) add("article", protocol.correction);
+    if (!staff && active && protocol.state === "review") {
+      button("Godkänn protokollet", () =>
+        update("/protocol-review", {
+          revision: protocol.id,
+          answer: "approved",
+        }),
+      );
+      form(
+        [["correction", "Vad behöver rättas?", "textarea", 3000]],
+        "Begär rättelse",
+        (fields) =>
+          update("/protocol-review", {
+            ...fields,
+            revision: protocol.id,
+            answer: "correction-requested",
+          }),
+      );
+    }
+  }
+  if (
+    staff &&
+    active &&
+    (!protocol || protocol.state === "correction-requested")
+  ) {
+    const f = form(
+      [["text", "Protokoll från muntlig rapport", "textarea", 5000]],
+      "Dela protokollet för granskning",
+      (fields) =>
+        update("/protocol-share", { ...fields, revision: protocol?.id ?? "" }),
+    );
+    if (protocol) f.elements.text.value = protocol.text;
+  }
+}
+
+function fileBase64(file) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(reader.result.split(",", 2)[1]);
+    reader.onerror = reject;
+    reader.readAsDataURL(file);
+  });
+}
+
+function showFiles(record) {
+  add("h2", "Bilagor");
+  for (const file of record.files) {
+    button(
+      file.name + " · " + Math.ceil(file.size / 1024) + " kB",
+      async () => {
+        const result = await api("/file-download", {
+          id: record.id,
+          file: file.id,
+        });
+        const bytes = Uint8Array.from(atob(result.data), (char) =>
+          char.charCodeAt(0),
+        );
+        const url = URL.createObjectURL(
+          new Blob([bytes], { type: "application/octet-stream" }),
+        );
+        const link = document.createElement("a");
+        link.download = result.name;
+        link.href = url;
+        link.click();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+      },
+    );
+  }
+  if (record.status === "closed" || record.files.length >= 3) return;
+  add(
+    "p",
+    "Högst tre PDF-, PNG-, JPEG- eller TXT-filer, 512 KiB per fil. Filnamn och metadata kan röja identitet. Portalen rensar inte metadata och söker inte efter skadlig kod.",
+  );
+  const f = form(
+    [["file", "Välj bilaga", "file"]],
+    "Ladda upp bilaga",
+    async ({ file }) => {
+      if (!file?.size || file.size > 512 * 1024) throw { status: 413 };
+      await show(
+        record.id,
+        await api("/file-upload", {
+          id: record.id,
+          name: file.name,
+          data: await fileBase64(file),
+        }),
+      );
+    },
+  );
+  f.elements.file.accept = ".pdf,.png,.jpg,.jpeg,.txt";
+}
+
 async function show(id, data) {
   const r = data || (await api("/case", { id }));
   page(r.title);
   add("small", statuses[r.status] + " · " + stamp(r.created) + " · " + r.id);
-  if (r.type === "oral")
-    add("p", "Samtal önskas. Kom överens om kontaktväg i tråden.");
   add("article", r.description);
   if (r.acknowledgedAt)
     add("p", "Mottagandet bekräftades " + stamp(r.acknowledgedAt));
@@ -447,6 +644,8 @@ async function show(id, data) {
       f.elements.status.value = r.status;
     }
   }
+  if (r.type === "oral") showOral(r);
+  showFiles(r);
   for (const m of r.messages) {
     const card = add("article", "");
     add(

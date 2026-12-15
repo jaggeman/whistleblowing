@@ -115,4 +115,10 @@ The assigned handler can select **Ta bort en uppgift** in an open or closed case
 
 The audit log records who made the change and when. The separate deletion register holds the selection offsets and a keyed fingerprint of the original text version without storing the removed text. Keep the latest register after every removal. Older backups may still hold the encrypted original text. Restrict access to them and manage them under your backup procedures. Restoring case data also restores its audit history from that backup.
 
-This feature covers the report title, description and messages. Internal closure notes are outside its scope.
+Targeted removal covers the title, description, messages and internal closure notes. Closure notes remain private to the assigned handler. This tool does not edit attachments or meeting records.
+
+## Case features
+
+- **Oral reports.** For cases opened as a conversation request, the assigned handler can propose an in-person meeting or phone call. The time is shown in each browser's local time zone. The reporter can accept or ask for another time. After the conversation the handler shares a written record. The reporter can request a correction or approve the current version in the portal. Approval is timestamped. The portal does not schedule an external calendar event or record calls. Case-code approval does not replace a separate signature procedure where one is needed.
+- **Reminders.** **Mina ärenden** shows counts for the handler’s assigned cases with acknowledgement or feedback due within seven days or already overdue. Dispatchers also see the number of cases awaiting assignment. Counts appear when the page loads or is refreshed. There are no emails or external notifications.
+- **Attachments.** The reporter and the assigned handler can add up to three files to an open case. PDF, PNG, JPEG and UTF-8 text are supported, up to 512 KiB each. The server checks the format, encrypts the filename and file, and delivers a download. It does not scan for malware or strip metadata. Review filenames and metadata before upload. Attachments are deleted with the case and removed from restored data if the case was already deleted.

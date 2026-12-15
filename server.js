@@ -5,9 +5,9 @@ const wb = require("./core");
 const staffAuth = require("./staff");
 const { db } = staffAuth;
 const vault = require("./vault");
-db.exec(
-  "CREATE TABLE IF NOT EXISTS cases (id TEXT PRIMARY KEY, payload BLOB NOT NULL)",
-);
+const retention = require("./retention");
+retention.connect();
+retention.reconcile();
 const open = (row) => (row ? vault.open(row.id, row.payload) : null);
 const seal = (record) => vault.seal(record.id, record);
 open(db.prepare("SELECT * FROM cases LIMIT 1").get());

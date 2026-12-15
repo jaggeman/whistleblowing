@@ -32,4 +32,16 @@ function open(id, payload) {
   );
 }
 
-module.exports = { seal, open };
+const retentionKey = crypto.hkdfSync(
+  "sha256",
+  key,
+  "",
+  "whistleblowing deletion register v1",
+  32,
+);
+
+function retentionHash(value) {
+  return crypto.createHmac("sha256", retentionKey).update(value).digest("hex");
+}
+
+module.exports = { seal, open, retentionHash };

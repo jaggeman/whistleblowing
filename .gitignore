@@ -5,3 +5,4 @@ node_modules/
 *.sqlite*
 .DS_Store
 compose.override.yaml
+retention/

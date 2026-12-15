@@ -44,7 +44,9 @@ Kör detta i projektmappen vid första installationen, som den användare som sk
 
 ```sh
 sh init.sh
-docker compose --env-file .env.local up -d --build
+docker compose --env-file .env.local build
+docker compose --env-file .env.local run --rm --no-deps portal node retention-cli.js init
+docker compose --env-file .env.local up -d
 docker compose --env-file .env.local ps
 ```
 
@@ -70,7 +72,7 @@ Lägg till nyckeln `authenticatorSecret` manuellt i en autentiseringsapp som en 
 
 ### 5. Stoppa och starta igen
 
-Stoppa med `docker compose --env-file .env.local down`. Ärendena finns kvar i `data/`. Starta igen med `docker compose --env-file .env.local up -d`. Kör bara `sh init.sh` en gång. Dela aldrig innehållet i `secrets/`.
+Stoppa med `docker compose --env-file .env.local down`. Ärendena finns kvar i `data/`. Starta igen med `docker compose --env-file .env.local up -d`. Kör `sh init.sh` och `retention-cli.js init` bara vid första installationen. Vid återläsning används [det aktuella gallringsregistret](HOSTING.md#gallra-ärenden). Dela aldrig innehållet i `secrets/`.
 
 ## Vanliga frågor
 
@@ -84,7 +86,7 @@ Stoppa med `docker compose --env-file .env.local down`. Ärendena finns kvar i `
 
 **Hur avslutar jag uppföljningen?** Öppna ditt tilldelade ärende. Kontrollera om återkoppling är registrerad. Skriv en intern avslutsanteckning, välj ett planerat gallringsdatum och välj **Avsluta uppföljningen**. **Gallringsöversikt** visar dina tilldelade ärenden i datumordning och markerar när datumet nåtts. Äldre stängda ärenden visas separat tills du har registrerat det faktiska avslutsdatumet.
 
-**Raderas stängda ärenden?** Nej. Båda kan läsa tråden. Om du återupptar uppföljningen tas den aktuella gallringsplanen och avslutsanteckningen bort. Åtkomstloggen behåller händelsen. Automatisk radering ingår inte.
+**Raderas stängda ärenden?** Nej. Båda kan läsa tråden. Om du återupptar uppföljningen tas den aktuella gallringsplanen och avslutsanteckningen bort. Åtkomstloggen behåller avslutshändelsen fram till gallring. Driftansvarig använder [gallringskommandot](HOSTING.md#gallra-ärenden).
 
 **Varför öppnas inte sidan?** Kontrollera att Docker körs och att `docker compose --env-file .env.local ps` visar tjänsten. Om porten redan används eller Docker saknar lediga nät, se [konfiguration och felsökning](HOSTING.md#konfiguration).
 
@@ -93,7 +95,7 @@ Stoppa med `docker compose --env-file .env.local down`. Ärendena finns kvar i `
 Föreslagen ordning för fortsatt arbete. Inga leveransdatum är satta.
 
 1. **Säkerhet** – användarhantering, bättre skydd mot missbruk och oberoende granskning.
-2. **Hantering av ärenden** – gallring och längre historik för behöriga, flera kanaler, delegering, påminnelser och aviseringar.
+2. **Hantering av ärenden** – schemalagd gallring, selektiv radering och längre historik för behöriga, flera kanaler, delegering, påminnelser och aviseringar.
 3. **Rapportering** – bilagor med metadatahantering, fler språk och anpassning av portalen.
 
 ## Utveckla och bidra

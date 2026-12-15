@@ -44,7 +44,9 @@ Run these commands in the project folder as the user who will own the files on t
 
 ```sh
 sh init.sh
-docker compose --env-file .env.local up -d --build
+docker compose --env-file .env.local build
+docker compose --env-file .env.local run --rm --no-deps portal node retention-cli.js init
+docker compose --env-file .env.local up -d
 docker compose --env-file .env.local ps
 ```
 
@@ -70,7 +72,7 @@ Manually add `authenticatorSecret` to an authenticator app as a time-based six-d
 
 ### 5. Stop and restart
 
-Run `docker compose --env-file .env.local down` to stop. Cases remain in `data/`. Restart with `docker compose --env-file .env.local up -d`. Run `sh init.sh` only once. Never share the contents of `secrets/`.
+Run `docker compose --env-file .env.local down` to stop. Cases remain in `data/`. Restart with `docker compose --env-file .env.local up -d`. Run `sh init.sh` and `retention-cli.js init` only when first setting up. When restoring, use [the current deletion register](docs/HOSTING.en.md#delete-due-cases). Never share the contents of `secrets/`.
 
 ## Frequently asked questions
 
@@ -84,7 +86,7 @@ Run `docker compose --env-file .env.local down` to stop. Cases remain in `data/`
 
 **How do I close a follow-up?** Open an assigned case and check whether feedback is recorded. Enter an internal closure note and a planned deletion date, then select **Avsluta uppföljningen**. **Gallringsöversikt** lists your assigned cases in date order and flags dates that have arrived. Legacy closed cases appear separately until you record the actual closure date.
 
-**Does closing a case delete it?** No. Both parties can still read the thread. Reopening clears the current deletion plan and closure note. The audit log retains the closure event. There is no automatic deletion.
+**Does closing a case delete it?** No. Both parties can still read the thread. Reopening clears the current deletion plan and closure note. The audit log retains the closure event until deletion. An operator runs the [deletion command](docs/HOSTING.en.md#delete-due-cases).
 
 **Why won't the portal open?** Check Docker and run `docker compose --env-file .env.local ps`. For port conflicts or exhausted Docker address pools, see [configuration](docs/HOSTING.en.md#configuration).
 
@@ -93,7 +95,7 @@ Run `docker compose --env-file .env.local down` to stop. Cases remain in `data/`
 Suggested priorities with no committed release dates.
 
 1. **Security** – account administration, stronger abuse prevention and independent review.
-2. **Case handling** – retention controls and longer audit history for authorized handlers, multiple channels, delegation, reminders and notifications.
+2. **Case handling** – scheduled deletion, selective redaction and longer audit history for authorized handlers, multiple channels, delegation, reminders and notifications.
 3. **Reporting** – attachments with metadata handling, more languages and portal customization.
 
 ## Develop and contribute

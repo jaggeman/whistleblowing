@@ -301,8 +301,45 @@ test(
     });
     assert.equal(registered.closure.closedOn, "2024-02-29");
     await post(staff + "/close", plan);
+    const retain = (...args) =>
+      execFileSync(
+        process.execPath,
+        [require.resolve("../retention-cli"), ...args],
+        { cwd, encoding: "utf8", stdio: "pipe" },
+      );
+    const rejected = (...args) =>
+      assert.throws(() => retain(...args), {
+        status: 1,
+      });
+    const future = await post(portal + "/submit", {
+      title: "Future",
+      description: "sample",
+    });
+    await post(staff + "/assign", { token, id: future.id, recipient: "eva" });
+    await post(staff + "/close", {
+      token,
+      id: future.id,
+      note: "Keep until next year",
+      purgeOn: wb.latestRetentionDate(now),
+    });
+    const openCase = await post(portal + "/submit", {
+      title: "Open",
+      description: "sample",
+    });
+    const stale = JSON.parse(retain("preview"));
+    assert.deepEqual(
+      stale.cases.map(({ id }) => id).sort(),
+      [auth.id, oral.id].sort(),
+    );
+    await post(staff + "/status", { ...admin, status: "under_investigation" });
+    rejected("apply", stale.approval);
+    assert.equal(
+      (await post(portal + "/case", auth)).status,
+      "under_investigation",
+    );
+    await post(staff + "/close", plan);
     const audit = await post(staff + "/audit", admin);
-    assert.equal(audit.filter((e) => e.event === "close").length, 2);
+    assert.equal(audit.filter((e) => e.event === "close").length, 3);
     assert.ok(!JSON.stringify(audit).includes(plan.note));
     await post(staff + "/logout", { token });
     await post(staff + "/case", admin, 403);
@@ -318,5 +355,58 @@ test(
     assert.equal(after.messages[2].text, "review complete");
     assert.ok(after.acknowledgedAt);
     await post(portal + "/message", { ...auth, text: "late" }, 409);
+    await stop();
+    const backup = fs.readFileSync(file("data/cases.sqlite"));
+    await start();
+    const preview = JSON.parse(retain("preview"));
+    rejected("init");
+    assert.equal(JSON.parse(retain("apply", preview.approval)).deleted, 2);
+    rejected("apply", preview.approval);
+    assert.equal(JSON.parse(retain("preview")).count, 0);
+    await post(portal + "/case", auth, 403);
+    await post(portal + "/case", openCase);
+    await stop();
+    const register = fs.readFileSync(file("retention/deletions.sqlite"));
+    assert.ok(!register.includes(auth.id));
+    assert.ok(!register.includes(oral.id));
+
+    // Restore only the old case database, leaving the current deletion register in place.
+    fs.writeFileSync(file("data/cases.sqlite"), backup);
+    const registerPath = file("retention/deletions.sqlite");
+    fs.renameSync(registerPath, registerPath + ".saved");
+    assert.throws(
+      () =>
+        execFileSync(process.execPath, [require.resolve("../server")], {
+          cwd,
+          encoding: "utf8",
+          stdio: "pipe",
+        }),
+      /Deletion register missing/,
+    );
+    fs.renameSync(registerPath + ".saved", registerPath);
+    await start();
+    await post(portal + "/case", auth, 403);
+    await post(portal + "/case", oral, 403);
+    assert.equal((await post(portal + "/case", future)).status, "closed");
+    assert.equal((await post(portal + "/case", openCase)).status, "open");
+    await stop();
+    const counts = execFileSync(
+      process.execPath,
+      [
+        "-e",
+        `
+      const db = new (require("node:sqlite").DatabaseSync)("data/cases.sqlite");
+      const [a, b] = process.argv.slice(1);
+      console.log(JSON.stringify(["cases", "assignments", "case_audit"].map((table) =>
+        db.prepare("SELECT COUNT(*) AS count FROM " + table +
+          " WHERE " + (table === "cases" ? "id" : "case_id") + " IN (?, ?)").get(a,b).count
+      )));
+    `,
+        auth.id,
+        oral.id,
+      ],
+      { cwd, encoding: "utf8" },
+    );
+    assert.deepEqual(JSON.parse(counts), [0, 0, 0]);
   },
 );

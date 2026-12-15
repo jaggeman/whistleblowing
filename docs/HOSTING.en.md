@@ -47,8 +47,8 @@ curl -fsS http://127.0.0.1:8081/config
 
 Look for `"staff":false` on the first port and `"staff":true` on the second. Try a report and a reply. For permission errors, check that UID and GID match the owner of the data and keys. Keep the directories private.
 
-- **Back up.** Stop with `docker compose --env-file .env.local down`. Copy the whole `data/` directory to encrypted storage. Store `secrets/key` separately in a restricted vault. Record the Git revision and settings. Restart the service. Losing the original encryption key makes existing cases unreadable.
-- **Test a restore.** Check out the same revision on a separate isolated host. Run `sh init.sh` in the empty installation. Before starting, replace the new encryption key with the saved one and restore the data. Check ownership and permissions (700 for directories, 600 for files). Start the service and verify a known fictional case and its messages. Review accounts, suspensions and assignments after restoring. Older backups can reinstate access.
+- **Back up.** Stop with `docker compose --env-file .env.local down`. Copy the whole `data/` directory to encrypted storage. Back up `retention/` separately and keep that copy current between regular backups. Store `secrets/key` separately in a restricted vault. Record the Git revision and settings. Restart the service. Losing the original encryption key makes existing cases unreadable.
+- **Test a restore.** Check out the same revision on a separate isolated host. Run `sh init.sh` in the empty installation. Before starting, replace the new encryption key with the saved one and restore the case database. Place the latest deletion register in `retention/` as described below. Check ownership and permissions (700 for directories, 600 for files). Start the service and verify a known fictional case and its messages. Review accounts, suspensions and assignments after restoring. Older backups can reinstate access.
 - **Update.** Back up, review changes, run `git pull --ff-only`, run the Node tests and rebuild. If necessary, restore the saved revision and matching backup in a separate installation.
 
 ## Handler accounts
@@ -71,4 +71,30 @@ Only dispatchers can allocate cases without an active handler. The queue display
 
 The assigned handler sets a planned deletion date based on how long the information needs to be kept. The portal uses UTC calendar dates and accepts up to two calendar years after the follow-up ends. Where applicable, two years is an upper limit under the Swedish Whistleblowing Act. See [chapters 7 and 8](https://data.riksdagen.se/dokument/sfs-2021-890.html).
 
-Legacy closed cases lack a reliable closure date in the portal. In **Gallringsöversikt**, enter the actual closure date for each such case. A past deletion date can be entered for these cases and is marked as due. This version displays the plan. Case deletion, selective removal of personal data and preventing restoration of previously deleted cases are pending.
+Legacy closed cases lack a reliable closure date in the portal. In **Gallringsöversikt**, enter the actual closure date for each such case. A past deletion date can be entered for these cases and is marked as due.
+
+## Delete due cases
+
+To upgrade an installation without a register, back up and stop the portal. Create `retention/` with mode 700 as the owner of `data/`. Rebuild the image, run `docker compose --env-file .env.local run --rm --no-deps portal node retention-cli.js init` once and start the portal. During recovery, use the existing register.
+
+First preview the closed cases whose planned dates have arrived. The output shows case IDs, dates and an approval value. Treat it as internal information.
+
+```sh
+docker compose --env-file .env.local exec portal node retention-cli.js preview
+```
+
+Review the list and replace `PREVIEW_APPROVAL_VALUE` with the printed `approval`. The command recomputes the plan before deleting. If a closure changed or the UTC date rolled over, review a new preview.
+
+```sh
+docker compose --env-file .env.local exec portal node retention-cli.js apply PREVIEW_APPROVAL_VALUE
+```
+
+Deletion removes the case, assignment and access history. The register in `retention/deletions.sqlite` retains a keyed case ID digest and the deletion date. Back up the updated register separately to encrypted storage immediately after each run. Stop the service and run no maintenance commands during the file copy. Keep both databases on local storage. SQLite uses rollback journals and overwrites deleted fields. Handle old backups and copies outside the portal according to separate procedures.
+
+### Restore after deletion
+
+1. Stop the portal. Keep the latest register and the original encryption key. Restore the chosen copy of `data/`. Never replace the current register with one from the older backup.
+2. Start this or a later version. The portal removes previously deleted cases before accepting connections. If the current register is unavailable, keep the restored portal offline until it is recovered.
+3. Verify that a deleted fictional case remains inaccessible and that a case that should survive still opens. Review accounts, suspensions and assignments.
+
+Scheduled deletion and selective removal of personal data are pending.

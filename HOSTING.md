@@ -62,12 +62,12 @@ rapportering och svar enligt README. Vid skrivfel, kontrollera att UID/GID
 i filen matchar ägaren av data och nycklar. Gör inte katalogerna publika.
 
 - **Backup**. Stoppa först med `docker compose --env-file .env.local down`.
-  Säkerhetskopiera hela `data/` till krypterad lagring. Förvara `secrets/key`
+  Säkerhetskopiera hela `data/` till krypterad lagring. Säkerhetskopiera `retention/` separat och håll den kopian aktuell även mellan ordinarie säkerhetskopior. Förvara `secrets/key`
   separat i ett åtkomstskyddat nyckelvalv. Dokumentera Git-revision och inställningar.
   Starta igen med samma startkommando. Utan ursprungsnyckeln går ärenden förlorade.
 - **Återläsning**. Använd samma revision på en isolerad testvärd. Kör `sh init.sh`
   i den tomma installationen, ersätt den nya nyckelfilen med den sparade nyckeln
-  innan första start, återställ data och kontrollera ägare och filrättigheter
+  innan första start. Återställ ärendedatabasen och lägg det senaste gallringsregistret i `retention/` enligt avsnittet nedan. Kontrollera ägare och filrättigheter
   (700 för katalogerna och 600 för filerna).
   Kontrollera ett känt testärende och svarstråden. Granska konton, spärrningar och tilldelningar efter återställning. En äldre backup kan återinföra tidigare åtkomst.
 - **Uppdatering**. Ta backup, läs ändringarna, kör `git pull --ff-only`,
@@ -94,4 +94,30 @@ Endast konton med `dispatcher` kan fördela ärenden som saknar aktiv handlägga
 
 Den tilldelade handläggaren anger ett planerat gallringsdatum. Välj datum utifrån hur länge uppgifterna behöver sparas. Portalen räknar kalenderdatum i UTC och accepterar som mest två kalenderår från uppföljningens avslut. Där lagen är tillämplig är två år en övre gräns. Läs [visselblåsarlagen, 7 kap. 7–8 §§ och 8 kap. 4 §](https://data.riksdagen.se/dokument/sfs-2021-890.html).
 
-Äldre stängda ärenden saknar ett tillförlitligt avslutsdatum i portalen. Registrera det faktiska datumet för varje sådant ärende i **Gallringsöversikt**. Ett datum som redan passerat kan registreras för dessa ärenden. Vyn markerar ärendet som dags att gallra. Den här versionen visar planeringen. Gallring av ärendedata, teknik för tidigare radering av enstaka personuppgifter och hantering av gallrade uppgifter vid återläsning är ännu inte implementerade.
+Äldre stängda ärenden saknar ett tillförlitligt avslutsdatum i portalen. Registrera det faktiska datumet för varje sådant ärende i **Gallringsöversikt**. Ett datum som redan passerat kan registreras för dessa ärenden. Vyn markerar ärendet som dags att gallra.
+
+## Gallra ärenden
+
+För en befintlig installation utan register, säkerhetskopiera först och stoppa portalen. Skapa katalogen `retention/` med läge 700 som samma användare som äger `data/`. Bygg sedan om bilden och kör `docker compose --env-file .env.local run --rm --no-deps portal node retention-cli.js init` en gång. Starta portalen. Skapa aldrig ett nytt register när ett befintligt ska återläsas.
+
+Förhandsgranska de stängda ärenden vars gallringsdatum har nåtts. Resultatet visar ärendenummer, datum och en bekräftelsekod. Hantera utskriften som intern information.
+
+```sh
+docker compose --env-file .env.local exec portal node retention-cli.js preview
+```
+
+Kontrollera listan. Ersätt `KOD_FRÅN_FÖRHANDSGRANSKNING` med värdet under `approval`. Kommandot räknar om planen innan det raderar. Om ett avslut ändrats eller UTC-datumet passerat till nästa dag behöver du granska på nytt.
+
+```sh
+docker compose --env-file .env.local exec portal node retention-cli.js apply KOD_FRÅN_FÖRHANDSGRANSKNING
+```
+
+Raderingen tar bort ärendet, dess tilldelning och dess åtkomstlogg. Registret i `retention/deletions.sqlite` behåller ett nycklat fingeravtryck av ärendenumret och gallringsdatumet. Säkerhetskopiera det uppdaterade registret direkt efter varje gallring till separat krypterad lagring. För en konsistent filkopia, stoppa tjänsten och kör inga driftkommandon medan du kopierar. Båda databaserna ska ligga på lokal disk. Gallringen använder SQLite med återställningsjournal och överskrivning av raderade fält. Äldre säkerhetskopior och kopior utanför portalen omfattas av egna rutiner.
+
+### Återläs efter gallring
+
+1. Stoppa portalen. Behåll det senaste registret och samma krypteringsnyckel. Återställ önskad kopia av `data/`. Ersätt aldrig registret med en äldre kopia som hörde till den säkerhetskopian.
+2. Starta den här eller en senare version. Portalen rensar kopior av redan gallrade ärenden innan den tar emot anslutningar. Saknas det aktuella registret, håll den återställda tjänsten avstängd och återställ registret först.
+3. Prova att öppna ett gallrat fiktivt ärende och ett annat testärende som ska finnas kvar. Kontrollera också konton, spärrningar och tilldelningar.
+
+Schemalagd gallring och radering av enstaka personuppgifter finns ännu inte.

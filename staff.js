@@ -7,6 +7,7 @@ process.umask(0o077);
 const db = new DatabaseSync("data/cases.sqlite");
 db.exec(`
   PRAGMA busy_timeout=5000;
+  CREATE TABLE IF NOT EXISTS cases (id TEXT PRIMARY KEY, payload BLOB NOT NULL);
   CREATE TABLE IF NOT EXISTS staff (
     username TEXT PRIMARY KEY, dispatcher INTEGER NOT NULL,
     credential BLOB NOT NULL, disabled INTEGER NOT NULL DEFAULT 0,

@@ -21,7 +21,7 @@ garanti om anonymitet. Ta inte emot riktiga visselblåsarärenden här.
   värd, proxy och säkerhetskopior kan röja identitet eller innehåll.
 - Per port finns en enkel gemensam gräns om 90 POST-försök per minut och fyra
   samtidiga anrop. Andra kan förbruka hela kvoten. Varje tråd tillåter 200 meddelanden.
-  Diskkvot och automatisk radering saknas. Stängning raderar inget.
+  Diskkvot och schemalagd radering saknas. Driftansvarig kör [gallringen](HOSTING.md#gallra-ärenden). Återläsning kräver det senaste gallringsregistret.
 - Före verklig drift behövs bland annat en hotmodell, integritetsbedömning,
   oberoende granskning, åtkomstkontroll, gallring, skydd mot missbruk, verifierad
   återställning samt en genomgång av organisationens rutiner och tillämpliga krav.

@@ -8,6 +8,7 @@ services:
     volumes:
       - ./secrets:/app/secrets:ro
       - ./data:/app/data
+      - ./retention:/app/retention
     ports:
       - "127.0.0.1:${PUBLIC_PORT:-8080}:8080"
       - "127.0.0.1:${ADMIN_PORT:-8081}:8081"

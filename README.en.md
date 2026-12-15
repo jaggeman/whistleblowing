@@ -82,7 +82,9 @@ Run `docker compose --env-file .env.local down` to stop. Cases remain in `data/`
 
 **What do the dates mean?** Confirm receipt within seven days when acknowledgement is required. The feedback deadline runs from acknowledgement. If it is omitted for reasons other than the reporter declining it, the displayed deadline runs from seven days after receipt. When the reporter declines, the handler needs to assess timing manually. Use **Lämna återkoppling** to record follow-up actions and reasons. The reporter sees acknowledgement and feedback in the portal.
 
-**Does closing a case delete it?** No. Both parties can read it. The handler can reopen it for replies. There is no automatic deletion.
+**How do I close a follow-up?** Open an assigned case and check whether feedback is recorded. Enter an internal closure note and a planned deletion date, then select **Avsluta uppföljningen**. **Gallringsöversikt** lists your assigned cases in date order and flags dates that have arrived. Legacy closed cases appear separately until you record the actual closure date.
+
+**Does closing a case delete it?** No. Both parties can still read the thread. Reopening clears the current deletion plan and closure note. The audit log retains the closure event. There is no automatic deletion.
 
 **Why won't the portal open?** Check Docker and run `docker compose --env-file .env.local ps`. For port conflicts or exhausted Docker address pools, see [configuration](docs/HOSTING.en.md#configuration).
 

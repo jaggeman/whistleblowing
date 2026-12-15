@@ -18,7 +18,7 @@ function check(ok, status = 400) {
   if (!ok) throw Object.assign(Error(), { status });
 }
 const date = () => new Date().toISOString();
-function visible({ auth, acknowledgementOmission, ...fields }, staff) {
+function visible({ auth, acknowledgementOmission, closure, ...fields }, staff) {
   if (!staff) return fields;
   const ackDue = wb.computeAcknowledgementDeadline(new Date(fields.created));
   let feedbackDue = null;
@@ -27,7 +27,14 @@ function visible({ auth, acknowledgementOmission, ...fields }, staff) {
   } else if (acknowledgementOmission !== "declined") {
     feedbackDue = wb.computeFeedbackDeadline(ackDue);
   }
-  return { ...fields, acknowledgementOmission, ackDue, feedbackDue };
+  return {
+    ...fields,
+    acknowledgementOmission,
+    closure,
+    ackDue,
+    feedbackDue,
+    today: date().slice(0, 10),
+  };
 }
 function audit(id, actor, event, recipient = null) {
   db.prepare(
@@ -50,8 +57,8 @@ function staffAction(path, b, actor) {
       )
       .all(actor.username)
       .map((row) => {
-        const { id, title, status, created } = open(row);
-        return { id, title, status, created };
+        const { id, title, status, created, closure } = open(row);
+        return { id, title, status, created, purgeOn: closure?.purgeOn };
       });
     const queue = actor.dispatcher
       ? db
@@ -65,7 +72,12 @@ function staffAction(path, b, actor) {
           )
           .all()
       : [];
-    return { assigned, queue, handlers: staffAuth.directory() };
+    return {
+      assigned,
+      queue,
+      handlers: staffAuth.directory(),
+      today: date().slice(0, 10),
+    };
   }
   check(/^[a-f0-9]{24}$/.test(b.id));
   const assignment = db
@@ -107,7 +119,7 @@ function staffAction(path, b, actor) {
       )
       .all(b.id);
   }
-  const record = changeCase(path, b, true);
+  const record = changeCase(path, b, actor.username);
   audit(b.id, actor.username, path.slice(1));
   return record;
 }
@@ -154,15 +166,17 @@ async function action(path, b, staff) {
   check(/^[a-f0-9]{24}$/.test(b.id));
   const result = await wb.verifyAccessPin(read(b.id)?.auth, b.pin);
   check(result.match, 403);
-  return changeCase(path, b, false);
+  return changeCase(path, b, null);
 }
 
-function changeCase(path, b, staff) {
+function changeCase(path, b, handler) {
+  const staff = Boolean(handler);
   check(
     [
       "/case",
       "/message",
       "/status",
+      "/close",
       "/acknowledge",
       "/omit-acknowledgement",
       "/feedback",
@@ -174,7 +188,33 @@ function changeCase(path, b, staff) {
   check(r, 403);
   if (path === "/status") {
     check(wb.CASE_STATUSES.includes(b.status));
+    check(b.status !== "closed", 409);
+    check(r.status !== "closed" || b.status === "under_investigation", 409);
+    delete r.closure;
     r.status = b.status;
+    save(r);
+  }
+  if (path === "/close") {
+    check(!r.closure, 409);
+    const recordedAt = date();
+    const today = recordedAt.slice(0, 10);
+    const closedOn = r.status === "closed" ? b.closedOn : today;
+    check(
+      wb.isCalendarDate(closedOn) &&
+        closedOn >= r.created.slice(0, 10) &&
+        closedOn <= today &&
+        wb.isCalendarDate(b.purgeOn) &&
+        b.purgeOn >= closedOn &&
+        b.purgeOn <= wb.latestRetentionDate(closedOn),
+    );
+    r.closure = {
+      closedOn,
+      recordedAt,
+      handler,
+      note: wb.validateMessageText(b.note),
+      purgeOn: b.purgeOn,
+    };
+    r.status = "closed";
     save(r);
   }
   if (path === "/acknowledge" && !r.acknowledgedAt) {

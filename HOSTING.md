@@ -88,3 +88,10 @@ Endast konton med `dispatcher` kan fördela ärenden som saknar aktiv handlägga
 - **Spärra ett konto.** Kör `docker compose --env-file .env.local exec portal node staff-cli.js disable reserv`. Befintliga sessioner ger därefter ingen åtkomst. Ärendena hamnar i fördelningskön.
 - **Byt inloggningsuppgifter.** Kör `docker compose --env-file .env.local exec portal node staff-cli.js rotate reserv` för ett aktivt konto. Både lösenord och TOTP-nyckel ersätts, och tidigare sessioner spärras.
 - **Uppgradera från den gemensamma nyckeln.** Säkerhetskopiera först databasen och `secrets/key`. Bygg om och starta. Behåll samma databas och krypteringsnyckel. Skapa därefter ett konto med rätt att fördela. Äldre ärenden visas i fördelningskön och måste tilldelas innan de kan läsas. Rapportörernas ärendenummer och koder fungerar som förut. Den gamla filen `secrets/admin` används inte längre.
+
+
+## Avslut och gallringsplan
+
+Den tilldelade handläggaren anger ett planerat gallringsdatum. Välj datum utifrån hur länge uppgifterna behöver sparas. Portalen räknar kalenderdatum i UTC och accepterar som mest två kalenderår från uppföljningens avslut. Där lagen är tillämplig är två år en övre gräns. Läs [visselblåsarlagen, 7 kap. 7–8 §§ och 8 kap. 4 §](https://data.riksdagen.se/dokument/sfs-2021-890.html).
+
+Äldre stängda ärenden saknar ett tillförlitligt avslutsdatum i portalen. Registrera det faktiska datumet för varje sådant ärende i **Gallringsöversikt**. Ett datum som redan passerat kan registreras för dessa ärenden. Vyn markerar ärendet som dags att gallra. Den här versionen visar planeringen. Gallring av ärendedata, teknik för tidigare radering av enstaka personuppgifter och hantering av gallrade uppgifter vid återläsning är ännu inte implementerade.

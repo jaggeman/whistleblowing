@@ -35,6 +35,24 @@ function computeFeedbackDeadline(referenceDate) {
   d.setUTCDate(Math.min(day, d.getUTCDate()));
   return d;
 }
+function isCalendarDate(value) {
+  if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(value))
+    return false;
+  const parsed = new Date(value);
+  return (
+    Number.isFinite(parsed.getTime()) &&
+    parsed.toISOString().slice(0, 10) === value
+  );
+}
+
+function latestRetentionDate(closedOn) {
+  const end = new Date(closedOn);
+  const day = end.getUTCDate();
+  end.setUTCFullYear(end.getUTCFullYear() + 2, end.getUTCMonth() + 1, 0);
+  end.setUTCDate(Math.min(day, end.getUTCDate()));
+  return end.toISOString().slice(0, 10);
+}
+
 const ACKNOWLEDGEMENT_DEADLINE_DAYS = 7;
 function computeAcknowledgementDeadline(createdAtDate) {
   if (!createdAtDate || isNaN(createdAtDate.getTime())) return null;
@@ -132,6 +150,8 @@ module.exports = {
   validateCaseDescription,
   validateReportType,
   computeFeedbackDeadline,
+  isCalendarDate,
+  latestRetentionDate,
   computeAcknowledgementDeadline,
   hashAccessPin,
   verifyAccessPin,

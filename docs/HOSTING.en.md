@@ -65,3 +65,10 @@ Only dispatchers can allocate cases without an active handler. The queue display
 - **Disable.** Run `docker compose --env-file .env.local exec portal node staff-cli.js disable backup`. Existing sessions lose access, and cases return to the dispatch queue.
 - **Rotate.** Run `docker compose --env-file .env.local exec portal node staff-cli.js rotate backup` for an active account. Both credentials are replaced and previous sessions are revoked.
 - **Upgrade from a shared key.** Back up the database and `secrets/key` first. Rebuild and start with the existing database and encryption key. Create a dispatcher. Assign existing cases from the queue before attempting to open them. Existing reporter numbers and codes still work. The server no longer reads `secrets/admin`.
+
+
+## Closure and retention plan
+
+The assigned handler sets a planned deletion date based on how long the information needs to be kept. The portal uses UTC calendar dates and accepts up to two calendar years after the follow-up ends. Where applicable, two years is an upper limit under the Swedish Whistleblowing Act. See [chapters 7 and 8](https://data.riksdagen.se/dokument/sfs-2021-890.html).
+
+Legacy closed cases lack a reliable closure date in the portal. In **Gallringsöversikt**, enter the actual closure date for each such case. A past deletion date can be entered for these cases and is marked as due. This version displays the plan. Case deletion, selective removal of personal data and preventing restoration of previously deleted cases are pending.

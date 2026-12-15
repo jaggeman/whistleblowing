@@ -82,7 +82,9 @@ Stoppa med `docker compose --env-file .env.local down`. Ärendena finns kvar i `
 
 **Vad betyder datumen?** Bekräfta i ärendet inom sju dagar när bekräftelse ska lämnas. Fristen för återkoppling räknas från bekräftelsen. När den uteblir av andra skäl än att rapportören avsagt sig den visas en frist räknad från sju dagar efter mottagandet. Om rapportören avsagt sig bekräftelse behöver handläggaren bedöma tidpunkten manuellt. Använd **Lämna återkoppling** för att dokumentera åtgärder och skäl. Rapportören ser bekräftelse och återkoppling i portalen.
 
-**Raderas stängda ärenden?** Nej. Båda kan läsa tråden. Handläggaren kan öppna den igen för nya meddelanden. Automatisk gallring saknas.
+**Hur avslutar jag uppföljningen?** Öppna ditt tilldelade ärende. Kontrollera om återkoppling är registrerad. Skriv en intern avslutsanteckning, välj ett planerat gallringsdatum och välj **Avsluta uppföljningen**. **Gallringsöversikt** visar dina tilldelade ärenden i datumordning och markerar när datumet nåtts. Äldre stängda ärenden visas separat tills du har registrerat det faktiska avslutsdatumet.
+
+**Raderas stängda ärenden?** Nej. Båda kan läsa tråden. Om du återupptar uppföljningen tas den aktuella gallringsplanen och avslutsanteckningen bort. Åtkomstloggen behåller händelsen. Automatisk radering ingår inte.
 
 **Varför öppnas inte sidan?** Kontrollera att Docker körs och att `docker compose --env-file .env.local ps` visar tjänsten. Om porten redan används eller Docker saknar lediga nät, se [konfiguration och felsökning](HOSTING.md#konfiguration).
 

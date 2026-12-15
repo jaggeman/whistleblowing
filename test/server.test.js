@@ -44,6 +44,12 @@ test("feedback deadline clamps the day at the end of the target month", () => {
     );
   }
 });
+test("retention dates are calendar dates with a clamped two-year limit", () => {
+  assert.equal(wb.latestRetentionDate("2024-02-29"), "2026-02-28");
+  assert.equal(wb.latestRetentionDate("2025-12-31"), "2027-12-31");
+  assert.equal(wb.isCalendarDate("2026-02-29"), false);
+  assert.equal(wb.isCalendarDate("2028-02-29"), true);
+});
 test(
   "submit, isolate, exchange messages, close and restart",
   { timeout: 15000 },
@@ -228,7 +234,76 @@ test(
       { id: auth.id, previous: "kim" },
     ]);
     await post(staff + "/assign", { ...admin, recipient: "eva" });
-    await post(staff + "/status", { ...admin, status: "closed" });
+    const now = new Date().toISOString().slice(0, 10);
+    const plan = { ...admin, note: "test closure", purgeOn: now };
+    await post(staff + "/status", { ...admin, status: "closed" }, 409);
+    await post(staff + "/close", { ...plan, token: kimToken }, 403);
+    await post(
+      portal + "/close",
+      { ...auth, ...{ note: plan.note, purgeOn: now } },
+      404,
+    );
+    await post(staff + "/close", { ...plan, purgeOn: "2026-02-30" }, 400);
+    await post(staff + "/close", { ...plan, purgeOn: "9999-12-31" }, 400);
+    const closed = await post(staff + "/close", plan);
+    assert.deepEqual(closed.closure, {
+      closedOn: closed.today,
+      handler: "eva",
+      note: plan.note,
+      purgeOn: now,
+      recordedAt: closed.closure.recordedAt,
+    });
+    const listing = await post(staff + "/list", { token });
+    assert.equal(listing.assigned.find((r) => r.id === auth.id).purgeOn, now);
+    assert.equal((await post(portal + "/case", auth)).closure, undefined);
+    await post(staff + "/close", plan, 409);
+    await post(staff + "/status", { ...admin, status: "under_investigation" });
+    assert.equal(
+      (await post(staff + "/list", { token })).assigned.find(
+        (r) => r.id === auth.id,
+      ).purgeOn,
+      undefined,
+    );
+
+    // Reproduce a case saved as closed by an older server without closure metadata.
+    execFileSync(
+      process.execPath,
+      [
+        "-e",
+        `
+      const vault = require(process.argv[1]);
+      const id = process.argv[2];
+      const db = new (require("node:sqlite").DatabaseSync)("data/cases.sqlite");
+      const { payload } = db.prepare("SELECT payload FROM cases WHERE id=?").get(id);
+      const record = vault.open(id, payload);
+      record.created = "2024-01-01T12:00:00.000Z";
+      record.status = "closed";
+      db.prepare("UPDATE cases SET payload=? WHERE id=?").run(vault.seal(id, record), id);
+    `,
+        require.resolve("../vault"),
+        oral.id,
+      ],
+      { cwd },
+    );
+    const old = await post(staff + "/case", oralAdmin);
+    assert.equal(old.status, "closed");
+    assert.equal(old.closure, undefined);
+    await post(
+      staff + "/close",
+      { ...oralAdmin, note: "legacy", purgeOn: now },
+      400,
+    );
+    const registered = await post(staff + "/close", {
+      ...oralAdmin,
+      note: "legacy",
+      closedOn: "2024-02-29",
+      purgeOn: "2026-02-28",
+    });
+    assert.equal(registered.closure.closedOn, "2024-02-29");
+    await post(staff + "/close", plan);
+    const audit = await post(staff + "/audit", admin);
+    assert.equal(audit.filter((e) => e.event === "close").length, 2);
+    assert.ok(!JSON.stringify(audit).includes(plan.note));
     await post(staff + "/logout", { token });
     await post(staff + "/case", admin, 403);
     await stop();
@@ -238,6 +313,7 @@ test(
     await start();
     const after = await post(portal + "/case", auth);
     assert.equal(after.status, "closed");
+    assert.equal(after.closure, undefined);
     assert.equal(after.messages[1].text, "received");
     assert.equal(after.messages[2].text, "review complete");
     assert.ok(after.acknowledgedAt);

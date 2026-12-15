@@ -183,11 +183,80 @@ function assignmentForm(id, label) {
   );
 }
 
+function retentionOverview(assigned, today) {
+  page("Gallringsöversikt");
+  add(
+    "p",
+    "Planerade datum för dina ärenden. Uppgifter raderas inte automatiskt.",
+  );
+  const planned = assigned
+    .filter((r) => r.purgeOn)
+    .sort((a, b) => a.purgeOn.localeCompare(b.purgeOn));
+  const pending = assigned.filter((r) => r.status === "closed" && !r.purgeOn);
+  if (!planned.length && !pending.length)
+    add("p", "Inga stängda ärenden att visa.");
+  for (const r of planned) {
+    const due = r.purgeOn <= today ? " · Dags att gallra" : "";
+    button(r.purgeOn + due + " · " + r.title, () => show(r.id));
+  }
+  if (pending.length) add("h2", "Äldre ärenden utan registrerat avslut");
+  for (const r of pending) button(r.title, () => show(r.id));
+  button("Mina ärenden", inbox);
+}
+
+function showClosure(r) {
+  add("h2", "Avslut och gallring");
+  if (r.closure) {
+    const { closedOn, handler, note, purgeOn } = r.closure;
+    add(
+      "p",
+      "Uppföljningen avslutades " + closedOn + " · Registrerat av " + handler,
+    );
+    add("article", note);
+    add("p", "Planerat gallringsdatum " + purgeOn);
+  } else {
+    const legacy = r.status === "closed";
+    if (legacy) add("p", "Ange när uppföljningen faktiskt avslutades.");
+    const fields = [
+      ["note", "Intern avslutsanteckning", "textarea", 3000],
+      ["purgeOn", "Planerat gallringsdatum", "date"],
+    ];
+    if (legacy)
+      fields.unshift(["closedOn", "Datum då uppföljningen avslutades", "date"]);
+    add(
+      "p",
+      "Välj ett datum utifrån hur länge uppgifterna behöver sparas. Senast två år efter avslutad uppföljning. Datumen räknas i UTC.",
+    );
+    const f = form(
+      fields,
+      legacy ? "Registrera avslutet" : "Avsluta uppföljningen",
+      async (b) => show(r.id, await api("/close", { id: r.id, ...b })),
+    );
+    f.elements.purgeOn.min = legacy ? r.created.slice(0, 10) : r.today;
+    if (legacy) {
+      f.elements.closedOn.min = r.created.slice(0, 10);
+      f.elements.closedOn.max = r.today;
+      f.elements.closedOn.onchange = () => {
+        f.elements.purgeOn.min = f.elements.closedOn.value;
+      };
+    }
+  }
+  if (r.status === "closed") {
+    button("Återuppta uppföljningen", async () =>
+      show(
+        r.id,
+        await api("/status", { id: r.id, status: "under_investigation" }),
+      ),
+    );
+  }
+}
+
 async function inbox() {
-  const { assigned, queue, handlers: directory } = await api("/list");
+  const { assigned, queue, handlers: directory, today } = await api("/list");
   handlers = directory;
   page("Mina ärenden");
   button("Logga ut", signOut);
+  button("Gallringsöversikt", () => retentionOverview(assigned, today));
   if (!assigned.length) add("p", "Inga tilldelade ärenden.");
   for (const r of assigned)
     button(
@@ -214,6 +283,7 @@ const auditLabels = {
   case: "Öppnade ärendet",
   audit: "Öppnade åtkomstloggen",
   status: "Ändrade status",
+  close: "Registrerade avslut och gallringsdatum",
   message: "Skickade meddelande",
   acknowledge: "Bekräftade mottagandet",
   "omit-acknowledgement": "Registrerade utebliven bekräftelse",
@@ -288,12 +358,16 @@ async function show(id, data) {
         "Bedöm när återkoppling ska lämnas om rapportören avsagt sig bekräftelse.",
       );
     }
-    const f = form(
-      [["status", "Status", statuses]],
-      "Spara status",
-      async (b) => show(id, await api("/status", { id, ...b })),
-    );
-    f.elements.status.value = r.status;
+    if (!r.feedbackAt) add("p", "Ingen återkoppling är registrerad.");
+    if (r.status !== "closed") {
+      const { closed, ...openStatuses } = statuses;
+      const f = form(
+        [["status", "Status", openStatuses]],
+        "Spara status",
+        async (b) => show(id, await api("/status", { id, ...b })),
+      );
+      f.elements.status.value = r.status;
+    }
   }
   for (const m of r.messages) {
     const card = add("article", "");
@@ -331,6 +405,7 @@ async function show(id, data) {
     );
   button("Hämta senaste svar", () => show(id));
   if (staff) {
+    showClosure(r);
     add("h2", "Överlämning");
     assignmentForm(id, "Lämna över ärendet");
     button("Visa åtkomstlogg", () => showAudit(id));

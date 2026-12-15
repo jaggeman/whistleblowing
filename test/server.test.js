@@ -6,6 +6,22 @@ const { once } = require("node:events");
 const os = require("node:os");
 const path = require("node:path");
 const wb = require("../core");
+const crypto = require("node:crypto");
+
+function authenticatorCode(secret) {
+  const alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
+  const bits = Array.from(secret, (character) =>
+    alphabet.indexOf(character).toString(2).padStart(5, "0"),
+  ).join("");
+  const key = Buffer.from(bits.match(/.{8}/g).map((byte) => parseInt(byte, 2)));
+  const counter = Buffer.alloc(8);
+  counter.writeBigUInt64BE(BigInt(Math.floor(Date.now() / 30000)));
+  const digest = crypto.createHmac("sha1", key).update(counter).digest();
+  return String(
+    (digest.readUInt32BE(digest.at(-1) & 15) & 0x7fffffff) % 1000000,
+  ).padStart(6, "0");
+}
+
 test("validation and PIN hashing", async () => {
   assert.throws(() => wb.validateCaseTitle(" ".repeat(2)));
   assert.throws(() => wb.validateCaseDescription("x".repeat(5001)));
@@ -35,7 +51,14 @@ test(
     const cwd = fs.mkdtempSync(path.join(os.tmpdir(), "wb-"));
     const file = (name) => path.join(cwd, name);
     execFileSync(process.execPath, [require.resolve("../setup")], { cwd });
-    const token = fs.readFileSync(file("secrets/admin"), "utf8").trim();
+    const manage = (...args) =>
+      execFileSync(
+        process.execPath,
+        [require.resolve("../staff-cli"), ...args],
+        { cwd, encoding: "utf8" },
+      );
+    const eva = JSON.parse(manage("add", "eva", "dispatcher"));
+    const kim = JSON.parse(manage("add", "kim"));
     let child, portal, staff;
     async function stop() {
       if (!child || child.exitCode !== null || child.signalCode) return;
@@ -83,6 +106,24 @@ test(
       return res.json();
     }
     await start();
+    const login = (username, credentials) => ({
+      username,
+      password: credentials.password,
+      code: authenticatorCode(credentials.authenticatorSecret),
+    });
+    const evaLogin = login("eva", eva);
+    await post(staff + "/login", { ...evaLogin, code: "" }, 403);
+    const { token } = await post(staff + "/login", evaLogin);
+    await post(staff + "/login", evaLogin, 403);
+    const kimLogin = login("kim", kim);
+    const { token: kimToken } = await post(staff + "/login", kimLogin);
+    await post(staff + "/list", { token: "1".repeat(64) }, 403);
+    const rotation = JSON.parse(manage("add", "provkonto"));
+    const first = await post(staff + "/login", login("provkonto", rotation));
+    const rotated = JSON.parse(manage("rotate", "provkonto"));
+    await post(staff + "/list", first, 403);
+    await post(staff + "/login", login("provkonto", rotation), 403);
+    await post(staff + "/login", login("provkonto", rotated));
     assert.equal((await fetch(portal + "/secrets/key")).status, 404);
     await post(portal + "/submit", { title: "x" }, 400);
     const oral = await post(portal + "/submit", {
@@ -90,6 +131,20 @@ test(
       type: "oral",
     });
     const oralAdmin = { token, id: oral.id };
+    const intake = await post(staff + "/list", { token });
+    assert.deepEqual(intake.queue, [{ id: oral.id, previous: null }]);
+    assert.deepEqual(
+      (await post(staff + "/list", { token: kimToken })).queue,
+      [],
+    );
+    await post(staff + "/case", oralAdmin, 403);
+    await post(staff + "/assign", oralAdmin, 400);
+    await post(
+      staff + "/assign",
+      { ...oralAdmin, token: kimToken, recipient: "kim" },
+      403,
+    );
+    await post(staff + "/assign", { ...oralAdmin, recipient: "eva" });
     const waived = await post(staff + "/omit-acknowledgement", {
       ...oralAdmin,
       reason: "declined",
@@ -115,7 +170,9 @@ test(
     await post(portal + "/list", { token }, 404);
     await post(portal + "/status", { ...auth, status: "closed" }, 404);
     await post(portal + "/case", { ...auth, pin: "bad" }, 403);
-    assert.equal((await post(staff + "/list", { token })).length, 2);
+    await post(staff + "/assign", { ...admin, recipient: "eva" });
+    assert.equal((await post(staff + "/list", { token })).assigned.length, 2);
+    await post(staff + "/case", { token: kimToken, id: auth.id }, 403);
     const r = await post(portal + "/message", {
       ...auth,
       text: "hello",
@@ -124,6 +181,7 @@ test(
     assert.equal(r.messages[0].staff, false);
     assert.ok(!JSON.stringify(r).includes("accessPin"));
     await post(portal + "/acknowledge", auth, 404);
+    await post(portal + "/audit", auth, 404);
     await post(portal + "/feedback", { ...auth, text: "invalid" }, 404);
     const pending = await post(staff + "/case", admin);
     assert.equal(
@@ -148,7 +206,31 @@ test(
     });
     assert.equal(feedback.messages[2].kind, "feedback");
     assert.equal(feedback.feedbackAt, feedback.messages[2].at);
+    await post(staff + "/assign", { ...admin, recipient: "kim" });
+    await post(staff + "/case", admin, 403);
+    await post(staff + "/audit", admin, 403);
+    await post(staff + "/assign", { ...admin, recipient: "eva" }, 403);
+    const kimCase = { token: kimToken, id: auth.id };
+    await post(staff + "/case", kimCase);
+    const events = await post(staff + "/audit", kimCase);
+    assert.ok(
+      events.some(
+        (e) =>
+          e.actor === "eva" && e.event === "transfer" && e.recipient === "kim",
+      ),
+    );
+    assert.ok(events.some((e) => e.actor === "kim" && e.event === "case"));
+    assert.ok(!JSON.stringify(events).includes("review complete"));
+    manage("disable", "kim");
+    await post(staff + "/case", kimCase, 403);
+    await post(staff + "/login", kimLogin, 403);
+    assert.deepEqual((await post(staff + "/list", { token })).queue, [
+      { id: auth.id, previous: "kim" },
+    ]);
+    await post(staff + "/assign", { ...admin, recipient: "eva" });
     await post(staff + "/status", { ...admin, status: "closed" });
+    await post(staff + "/logout", { token });
+    await post(staff + "/case", admin, 403);
     await stop();
     const bytes = fs.readFileSync(file("data/cases.sqlite"));
     for (const s of ["private-example", auth.pin, "received"])

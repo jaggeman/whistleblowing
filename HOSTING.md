@@ -68,11 +68,23 @@ i filen matchar ägaren av data och nycklar. Gör inte katalogerna publika.
 - **Återläsning**. Använd samma revision på en isolerad testvärd. Kör `sh init.sh`
   i den tomma installationen, ersätt den nya nyckelfilen med den sparade nyckeln
   innan första start, återställ data och kontrollera ägare och filrättigheter
-  (700 för katalogerna och 600 för filerna). Behåll den nya handläggarnyckeln.
-  Kontrollera ett känt testärende och svarstråden.
-- **Byt handläggarnyckel**. Stoppa tjänsten. Kör
-  `(umask 077 && openssl rand -hex 32 > secrets/admin.new && mv secrets/admin.new secrets/admin)`
-  och starta igen. Ändra aldrig `secrets/key` på detta sätt.
+  (700 för katalogerna och 600 för filerna).
+  Kontrollera ett känt testärende och svarstråden. Granska konton, spärrningar och tilldelningar efter återställning. En äldre backup kan återinföra tidigare åtkomst.
 - **Uppdatering**. Ta backup, läs ändringarna, kör `git pull --ff-only`,
   kör testerna med Node och bygg om. Vid problem återställ sparad revision och
   matchande backup i en separat installation.
+
+## Handläggarkonton
+
+Skapa konton från värden, som driftansvarig. Kör i en privat terminal. Överför lösenordet och TOTP-nyckeln till rätt person via separata skyddade kanaler. Undvik att lägga dem i chattar, ärenden eller loggar. Autentiseringsappen behöver korrekt tid och inställningarna 30 sekunder, 6 siffror och SHA-1.
+
+```sh
+docker compose --env-file .env.local exec portal node staff-cli.js add mottagare dispatcher
+docker compose --env-file .env.local exec portal node staff-cli.js add reserv
+```
+
+Endast konton med `dispatcher` kan fördela ärenden som saknar aktiv handläggare. I kön visas ärendenummer och eventuell tidigare tilldelning. När ett ärende tilldelats kan den nya handläggaren läsa innehållet och lämna över ärendet till ett annat aktivt konto. En överlämning ersätter tidigare åtkomst. Skapa minst två betrodda konton med rätt att fördela så att funktionen har en reserv. Fördela inte ett ärende till dig själv om du är jävig.
+
+- **Spärra ett konto.** Kör `docker compose --env-file .env.local exec portal node staff-cli.js disable reserv`. Befintliga sessioner ger därefter ingen åtkomst. Ärendena hamnar i fördelningskön.
+- **Byt inloggningsuppgifter.** Kör `docker compose --env-file .env.local exec portal node staff-cli.js rotate reserv` för ett aktivt konto. Både lösenord och TOTP-nyckel ersätts, och tidigare sessioner spärras.
+- **Uppgradera från den gemensamma nyckeln.** Säkerhetskopiera först databasen och `secrets/key`. Bygg om och starta. Behåll samma databas och krypteringsnyckel. Skapa därefter ett konto med rätt att fördela. Äldre ärenden visas i fördelningskön och måste tilldelas innan de kan läsas. Rapportörernas ärendenummer och koder fungerar som förut. Den gamla filen `secrets/admin` används inte längre.

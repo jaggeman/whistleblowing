@@ -1,41 +1,15 @@
 const crypto = require("node:crypto");
 const fs = require("node:fs");
 const http = require("node:http");
-const { DatabaseSync } = require("node:sqlite");
 const wb = require("./core");
-process.umask(0o077);
-const secret = (name) => {
-  const value = fs.readFileSync("secrets/" + name, "utf8").trim();
-  if (!/^[a-f0-9]{64}$/.test(value)) throw Error("Invalid secret: " + name);
-  return value;
-};
-const admin = secret("admin"),
-  key = Buffer.from(secret("key"), "hex");
-if (key.toString("hex") === admin) throw Error("Use separate secrets");
-const db = new DatabaseSync("data/cases.sqlite");
+const staffAuth = require("./staff");
+const { db } = staffAuth;
+const vault = require("./vault");
 db.exec(
   "CREATE TABLE IF NOT EXISTS cases (id TEXT PRIMARY KEY, payload BLOB NOT NULL)",
 );
-function seal(record) {
-  const iv = crypto.randomBytes(12);
-  const cipher = crypto.createCipheriv("aes-256-gcm", key, iv);
-  cipher.setAAD(Buffer.from(record.id));
-  const body = Buffer.concat([
-    cipher.update(JSON.stringify(record)),
-    cipher.final(),
-  ]);
-  return Buffer.concat([iv, cipher.getAuthTag(), body]);
-}
-function open(row) {
-  if (!row) return null;
-  const { id, payload: p } = row;
-  const cipher = crypto.createDecipheriv("aes-256-gcm", key, p.slice(0, 12));
-  cipher.setAAD(Buffer.from(id));
-  cipher.setAuthTag(p.slice(12, 28));
-  return JSON.parse(
-    Buffer.concat([cipher.update(p.slice(28)), cipher.final()]).toString(),
-  );
-}
+const open = (row) => (row ? vault.open(row.id, row.payload) : null);
+const seal = (record) => vault.seal(record.id, record);
 open(db.prepare("SELECT * FROM cases LIMIT 1").get());
 const read = (id) => open(db.prepare("SELECT * FROM cases WHERE id=?").get(id));
 const save = (r) =>
@@ -55,21 +29,107 @@ function visible({ auth, acknowledgementOmission, ...fields }, staff) {
   }
   return { ...fields, acknowledgementOmission, ackDue, feedbackDue };
 }
-async function action(path, b, staff) {
-  if (staff) {
+function audit(id, actor, event, recipient = null) {
+  db.prepare(
+    "INSERT INTO case_audit(case_id, actor, event, recipient, at) VALUES (?, ?, ?, ?, ?)",
+  ).run(id, actor, event, recipient, date());
+}
+
+function staffAction(path, b, actor) {
+  if (path === "/logout") {
+    staffAuth.logout(b.token);
+    return {};
+  }
+  if (path === "/list") {
+    const assigned = db
+      .prepare(
+        `
+      SELECT c.* FROM assignments a JOIN cases c ON c.id=a.case_id
+      WHERE a.username=? ORDER BY c.rowid DESC
+    `,
+      )
+      .all(actor.username)
+      .map((row) => {
+        const { id, title, status, created } = open(row);
+        return { id, title, status, created };
+      });
+    const queue = actor.dispatcher
+      ? db
+          .prepare(
+            `
+      SELECT c.id, a.username AS previous
+      FROM cases c LEFT JOIN assignments a ON a.case_id=c.id
+      LEFT JOIN staff s ON s.username=a.username
+      WHERE s.username IS NULL OR s.disabled=1 ORDER BY c.rowid DESC
+    `,
+          )
+          .all()
+      : [];
+    return { assigned, queue, handlers: staffAuth.directory() };
+  }
+  check(/^[a-f0-9]{24}$/.test(b.id));
+  const assignment = db
+    .prepare("SELECT username FROM assignments WHERE case_id=?")
+    .get(b.id);
+  if (path === "/assign") {
+    check(db.prepare("SELECT 1 FROM cases WHERE id=?").get(b.id), 403);
     check(
-      /^[a-f0-9]{64}$/.test(b.token) &&
-        crypto.timingSafeEqual(Buffer.from(admin), Buffer.from(b.token)),
+      assignment?.username === actor.username ||
+        (actor.dispatcher &&
+          (!assignment || !staffAuth.active(assignment.username))),
       403,
     );
-    if (path === "/list")
-      return db
-        .prepare("SELECT * FROM cases ORDER BY rowid DESC")
-        .all()
-        .map((row) => {
-          const { id, title, status, created } = open(row);
-          return { id, title, status, created };
-        });
+    check(staffAuth.active(b.recipient));
+    check(b.recipient !== assignment?.username, 409);
+    db.prepare(
+      `
+      INSERT INTO assignments(case_id, username) VALUES(?, ?)
+      ON CONFLICT(case_id) DO UPDATE SET username=excluded.username
+    `,
+    ).run(b.id, b.recipient);
+    audit(
+      b.id,
+      actor.username,
+      assignment ? "transfer" : "assign",
+      b.recipient,
+    );
+    return {};
+  }
+  check(assignment?.username === actor.username, 403);
+  if (path === "/audit") {
+    audit(b.id, actor.username, "audit");
+    return db
+      .prepare(
+        `
+      SELECT actor, event, recipient, at FROM case_audit WHERE case_id=?
+      ORDER BY sequence DESC LIMIT 100
+    `,
+      )
+      .all(b.id);
+  }
+  const record = changeCase(path, b, true);
+  audit(b.id, actor.username, path.slice(1));
+  return record;
+}
+
+async function action(path, b, staff) {
+  if (staff) {
+    if (path === "/login") {
+      const session = await staffAuth.login(b.username, b.password, b.code);
+      check(session, 403);
+      return session;
+    }
+    db.exec("BEGIN IMMEDIATE");
+    try {
+      const actor = staffAuth.authenticate(b.token);
+      check(actor, 403);
+      const response = staffAction(path, b, actor);
+      db.exec("COMMIT");
+      return response;
+    } catch (error) {
+      db.exec("ROLLBACK");
+      throw error;
+    }
   } else if (path === "/submit") {
     const type = wb.validateReportType(b.type);
     const title = wb.validateCaseTitle(b.title),
@@ -90,23 +150,25 @@ async function action(path, b, staff) {
     db.prepare("INSERT INTO cases VALUES (?,?)").run(id, seal(record));
     return { id, pin };
   }
+  check(path === "/case" || path === "/message", 404);
+  check(/^[a-f0-9]{24}$/.test(b.id));
+  const result = await wb.verifyAccessPin(read(b.id)?.auth, b.pin);
+  check(result.match, 403);
+  return changeCase(path, b, false);
+}
+
+function changeCase(path, b, staff) {
   check(
-    path === "/case" ||
-      path === "/message" ||
-      (staff &&
-        [
-          "/status",
-          "/acknowledge",
-          "/omit-acknowledgement",
-          "/feedback",
-        ].includes(path)),
+    [
+      "/case",
+      "/message",
+      "/status",
+      "/acknowledge",
+      "/omit-acknowledgement",
+      "/feedback",
+    ].includes(path),
     404,
   );
-  check(/^[a-f0-9]{24}$/.test(b.id));
-  if (!staff) {
-    const result = await wb.verifyAccessPin(read(b.id)?.auth, b.pin);
-    check(result.match, 403);
-  }
   // Re-read after asynchronous verification. No awaits during mutation.
   const r = read(b.id);
   check(r, 403);

@@ -87,10 +87,14 @@ function home() {
   if (staff) {
     page("Handläggning");
     form(
-      [["token", "Handläggarnyckel", "password", 64]],
-      "Visa ärenden",
+      [
+        ["username", "Användarnamn", "text", 40],
+        ["password", "Lösenord", "password", 32],
+        ["code", "Kod från autentiseringsapp", "text", 6],
+      ],
+      "Logga in",
       async (b) => {
-        auth = b;
+        auth = await api("/login", b);
         await inbox();
       },
     );
@@ -158,17 +162,75 @@ function login() {
   );
   button("Tillbaka", home);
 }
+let handlers = [];
+async function signOut() {
+  const previous = auth;
+  home();
+  if (staff && previous.token) await api("/logout", previous);
+}
+
+function assignmentForm(id, label) {
+  const options = Object.fromEntries(
+    handlers.map((username) => [username, username]),
+  );
+  form(
+    [["recipient", "Handläggare", { "": "Välj handläggare", ...options }]],
+    label,
+    async (fields) => {
+      await api("/assign", { id, ...fields });
+      await inbox();
+    },
+  );
+}
+
 async function inbox() {
-  const rows = await api("/list");
-  page("Ärenden");
-  button("Logga ut", home);
-  if (!rows.length) add("p", "Inga rapporter ännu.");
-  for (const r of rows)
+  const { assigned, queue, handlers: directory } = await api("/list");
+  handlers = directory;
+  page("Mina ärenden");
+  button("Logga ut", signOut);
+  if (!assigned.length) add("p", "Inga tilldelade ärenden.");
+  for (const r of assigned)
     button(
       r.title + " · " + statuses[r.status] + " · " + r.created.slice(0, 10),
       () => show(r.id),
     );
+  if (queue.length) {
+    add("h2", "Ärenden att fördela");
+    for (const item of queue) {
+      add(
+        "p",
+        item.id +
+          (item.previous ? " · Tidigare tilldelat " + item.previous : ""),
+      );
+      assignmentForm(item.id, "Tilldela ärendet");
+    }
+  }
   button("Uppdatera", inbox);
+}
+
+const auditLabels = {
+  assign: "Tilldelade ärendet",
+  transfer: "Lämnade över ärendet",
+  case: "Öppnade ärendet",
+  audit: "Öppnade åtkomstloggen",
+  status: "Ändrade status",
+  message: "Skickade meddelande",
+  acknowledge: "Bekräftade mottagandet",
+  "omit-acknowledgement": "Registrerade utebliven bekräftelse",
+  feedback: "Lämnade återkoppling",
+};
+async function showAudit(id) {
+  const entries = await api("/audit", { id });
+  page("Åtkomstlogg");
+  add("p", "De senaste 100 händelserna.");
+  for (const { actor, event, recipient, at } of entries)
+    add(
+      "p",
+      [stamp(at), actor, auditLabels[event], recipient]
+        .filter(Boolean)
+        .join(" · "),
+    );
+  button("Tillbaka till ärendet", () => show(id));
 }
 const stamp = (s) => new Date(s).toLocaleString("sv-SE");
 async function show(id, data) {
@@ -268,8 +330,13 @@ async function show(id, data) {
       async (b) => show(id, await api("/feedback", { id, ...b })),
     );
   button("Hämta senaste svar", () => show(id));
-  if (staff) button("Alla ärenden", inbox);
-  button("Logga ut", home);
+  if (staff) {
+    add("h2", "Överlämning");
+    assignmentForm(id, "Lämna över ärendet");
+    button("Visa åtkomstlogg", () => showAudit(id));
+    button("Mina ärenden", inbox);
+  }
+  button("Logga ut", signOut);
 }
 window.onpageshow = (e) => {
   if (e.persisted) location.reload();

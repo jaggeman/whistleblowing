@@ -15,7 +15,7 @@ Här kan en organisation prova hur det fungerar att ta emot och följa upp rappo
 | Handläggare | Läs inkomna rapporter, skicka svar, se planeringsdatum och ändra status mellan Öppet, Utreds, Åtgärdat och Stängt. |
 | Driftansvarig | Kör portalen på egen dator eller server, välj organisationsnamn och säkerhetskopiera den lokala SQLite-databasen och nyckeln separat. |
 
-Varje installation har **en organisation, en kanal och en handläggarnyckel**. Gränssnittet är på svenska. Inget molnkonto krävs för att köra portalen.
+Varje installation har **en organisation, en kanal och individuella handläggarkonton**. Gränssnittet är på svenska. Inget molnkonto krävs för att köra portalen.
 
 | Rapportören skickar en rapport | Handläggaren följer upp |
 | --- | --- |
@@ -25,7 +25,7 @@ Klicka på en bild för att se den i full storlek.
 
 ## Kom igång på din dator
 
-Har någon redan installerat portalen åt dig? Be om adressen till testmiljön och gå direkt till [Prova ett ärende](#3-prova-ett-ärende).
+Har någon redan installerat portalen åt dig? Be om adressen till testmiljön och gå direkt till [Prova ett ärende](#4-prova-ett-ärende).
 
 ### 1. Hämta projektet
 
@@ -50,15 +50,25 @@ docker compose --env-file .env.local ps
 
 När tjänsten `portal` visar `Up` kan du öppna adresserna nedan på samma dator. Om du använder en annan server, följ [driftguiden för fjärråtkomst](HOSTING.md#åtkomst).
 
-### 3. Prova ett ärende
+### 3. Skapa ett handläggarkonto
+
+Kör kommandot i projektmappen. Använd en privat terminal och håll det utskrivna lösenordet och den separata autentiseringsnyckeln privata.
+
+```sh
+docker compose --env-file .env.local exec portal node staff-cli.js add testledare dispatcher
+```
+
+Lägg till nyckeln `authenticatorSecret` manuellt i en autentiseringsapp som en tidsbaserad sexsiffrig kod (TOTP). Kontot **testledare** har rätt att fördela ärenden som saknar aktiv handläggare. Läs [driftguiden](HOSTING.md#handläggarkonton) för fler konton, spärrning och uppgradering.
+
+### 4. Prova ett ärende
 
 1. **Skicka.** Öppna [rapportörens portal](http://127.0.0.1:8080). Välj **Skriftligt**. Skriv exempelvis *Avvikelse i inköpsrutinen* och *Två testbeställningar saknar ett andra godkännande*. Välj **Skicka rapport**.
 2. **Spara båda uppgifterna.** Anteckna ärendenumret och koden på en säker plats innan du väljer **Avsluta**. Koden visas bara en gång.
-3. **Byt roll.** Öppna [handläggarvyn](http://127.0.0.1:8081) i ett annat fönster. Kör `cat secrets/admin` i en privat terminal i projektmappen. Klistra in nyckeln i **Handläggarnyckel** och välj **Visa ärenden**. Låt filen `secrets/key` vara orörd. Den behövs för att läsa databasen.
+3. **Byt roll.** Öppna [handläggarvyn](http://127.0.0.1:8081) i ett annat fönster. Logga in som **testledare** med lösenordet och den aktuella koden från autentiseringsappen. Under **Ärenden att fördela**, välj **testledare** för den nya rapporten och välj **Tilldela ärendet**.
 4. **Svara.** Öppna rapporten och välj **Bekräfta mottagandet**. Välj **Utreds** och **Spara status**. Skriv *Vi har gått igenom beställningarna och följer upp varför godkännandet saknades* och välj **Lämna återkoppling**.
 5. **Kontrollera resultatet.** Gå tillbaka till rapportörens fönster. Välj **Följ upp ett ärende**, fyll i båda uppgifterna och välj **Öppna**. Nu ska du se **Utreds**, mottagningsbekräftelsen och handläggarens återkoppling. Svara och välj **Hämta senaste svar** i handläggarens fönster. Logga sedan ut i båda fönstren.
 
-### 4. Stoppa och starta igen
+### 5. Stoppa och starta igen
 
 Stoppa med `docker compose --env-file .env.local down`. Ärendena finns kvar i `data/`. Starta igen med `docker compose --env-file .env.local up -d`. Kör bara `sh init.sh` en gång. Dela aldrig innehållet i `secrets/`.
 
@@ -80,8 +90,8 @@ Stoppa med `docker compose --env-file .env.local down`. Ärendena finns kvar i `
 
 Föreslagen ordning för fortsatt arbete. Inga leveransdatum är satta.
 
-1. **Åtkomst och säkerhet** – individuella konton, flerfaktorsinloggning, behörigheter, skydd mot missbruk och oberoende granskning.
-2. **Hantering av ärenden** – granskningslogg, gallring, flera kanaler, delegering, påminnelser och aviseringar.
+1. **Säkerhet** – användarhantering, bättre skydd mot missbruk och oberoende granskning.
+2. **Hantering av ärenden** – gallring och längre historik för behöriga, flera kanaler, delegering, påminnelser och aviseringar.
 3. **Rapportering** – bilagor med metadatahantering, fler språk och anpassning av portalen.
 
 ## Utveckla och bidra
@@ -94,6 +104,6 @@ npm test
 npm start
 ```
 
-Använd samma lokala adresser som ovan. Avsluta med Ctrl+C. Kör bara en serverprocess per databas. Testerna använder egna tillfälliga kataloger och portar.
+Kör `node staff-cli.js add testledare dispatcher` lokalt för att skapa kontot. Använd samma lokala adresser som ovan. Avsluta med Ctrl+C. Kör bara en serverprocess per databas. Testerna använder egna tillfälliga kataloger och portar.
 
 Prova båda vyerna med fiktiva data och beskriv testet i din pull request. Bifoga aldrig egna nycklar eller verkliga rapporter. Läs om [kodens ursprung](docs/ORIGIN.md) och [licensen](LICENSE).

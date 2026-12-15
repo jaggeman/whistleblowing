@@ -15,7 +15,7 @@ Use this project to evaluate how your organization could receive and follow up o
 | Case handler | Review reports, send replies, see planning dates and change the status to open, under investigation, resolved or closed. |
 | Operator | Run the portal on your computer or server, set the organization name and back up the local SQLite database and encryption key separately. |
 
-Each installation supports **one organization, one channel and one handler key**. The interface is in Swedish. The steps below use the Swedish labels you will see on screen. Running the portal requires no cloud account.
+Each installation supports **one organization, one channel and individual handler accounts**. The interface is in Swedish. The steps below use the Swedish labels you will see on screen. Running the portal requires no cloud account.
 
 | Reporter submitting a report | Handler following up |
 | --- | --- |
@@ -25,7 +25,7 @@ Select either screenshot to enlarge it.
 
 ## Get started locally
 
-If someone has already set up a test instance, ask them for its address and go to [Try a case](#3-try-a-case).
+If someone has already set up a test instance, ask them for its address and go to [Try a case](#4-try-a-case).
 
 ### 1. Get the code
 
@@ -50,15 +50,25 @@ docker compose --env-file .env.local ps
 
 When the `portal` service shows `Up`, open the addresses below on the same computer. For a remote server, see [remote access](docs/HOSTING.en.md#remote-access).
 
-### 3. Try a case
+### 3. Create a handler account
+
+Run this in a private terminal in the project folder. Keep the printed password and separate authenticator secret private.
+
+```sh
+docker compose --env-file .env.local exec portal node staff-cli.js add testlead dispatcher
+```
+
+Manually add `authenticatorSecret` to an authenticator app as a time-based six-digit code (TOTP). The **testlead** account can assign cases that have no active handler. See the [hosting guide](docs/HOSTING.en.md#handler-accounts) for account management and upgrades.
+
+### 4. Try a case
 
 1. **Submit a report.** Open the [reporter portal](http://127.0.0.1:8080). Select **Skriftligt** for a written report. Enter *Purchasing procedure* under **Rubrik** and *Two test orders lack a second approval* under **Beskrivning**. Select **Skicka rapport**.
 2. **Save both credentials.** Record the case number (**Ärendenummer**) and code (**Kod**) somewhere private before selecting **Avsluta**. The portal shows the code only once.
-3. **Switch roles.** Open the [handler inbox](http://127.0.0.1:8081) in another window. Run `cat secrets/admin` in a private terminal in the project folder. Paste the key into **Handläggarnyckel** and select **Visa ärenden**. Keep `secrets/key` separate. It decrypts stored cases.
+3. **Switch roles.** Open the [handler inbox](http://127.0.0.1:8081) in another window. Sign in as **testlead** with the password and the current code from your authenticator app. Under **Ärenden att fördela**, select **testlead** for the new report and then **Tilldela ärendet**.
 4. **Reply.** Open the report and select **Bekräfta mottagandet** to acknowledge receipt. Choose **Utreds** (under investigation) and select **Spara status**. Enter *We reviewed the orders and are following up on why the approval was missing* and select **Lämna återkoppling** to send feedback.
 5. **Verify the exchange.** In the reporter window, select **Följ upp ett ärende**, enter both credentials and select **Öppna**. You should see **Utreds**, the acknowledgement and the feedback. Reply and select **Hämta senaste svar** in the handler window to see the response. Select **Logga ut** in both windows.
 
-### 4. Stop and restart
+### 5. Stop and restart
 
 Run `docker compose --env-file .env.local down` to stop. Cases remain in `data/`. Restart with `docker compose --env-file .env.local up -d`. Run `sh init.sh` only once. Never share the contents of `secrets/`.
 
@@ -80,8 +90,8 @@ Run `docker compose --env-file .env.local down` to stop. Cases remain in `data/`
 
 Suggested priorities with no committed release dates.
 
-1. **Access and security** – individual accounts, multi-factor authentication, permissions, abuse prevention and independent review.
-2. **Case handling** – audit logs, retention controls, multiple channels, delegation, reminders and notifications.
+1. **Security** – account administration, stronger abuse prevention and independent review.
+2. **Case handling** – retention controls and longer audit history for authorized handlers, multiple channels, delegation, reminders and notifications.
 3. **Reporting** – attachments with metadata handling, more languages and portal customization.
 
 ## Develop and contribute
@@ -94,6 +104,6 @@ npm test
 npm start
 ```
 
-Open the same local addresses. Stop with Ctrl+C. Run one server process per database. Tests use temporary directories and ports.
+Run `node staff-cli.js add testlead dispatcher` locally to create the account. Open the same local addresses. Stop with Ctrl+C. Run one server process per database. Tests use temporary directories and ports.
 
 Try both views with fictional data and describe your checks in your pull request. Never attach credentials or real reports. See [code origin](docs/ORIGIN.md) and [license](LICENSE).

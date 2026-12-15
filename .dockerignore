@@ -3,3 +3,6 @@
 !core.js
 !public/
 !public/**
+!staff.js
+!staff-cli.js
+!vault.js

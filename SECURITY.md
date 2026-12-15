@@ -10,9 +10,13 @@ garanti om anonymitet. Ta inte emot riktiga visselblåsarärenden här.
   Den som har både databas och nyckel kan läsa innehållet. Ingen totalsträckskryptering.
 - Rapportören får en slumpmässig kod. Endast en saltad scrypt-hash lagras i ärendet.
   Ingen återställning finns. Båda inloggningsuppgifterna behövs vid återbesök.
-- En enda statisk handläggarnyckel ger tillgång till alla ärenden. Individuella konton,
-  MFA, sessionsutgång och spårbarhet saknas. Inloggningsuppgifter finns i sidans minne
-  och skickas med respektive begäran. Logga ut och stäng fönstret efter användning.
+- Handläggare använder individuella konton med lösenord och tidsbaserad engångskod.
+  En inloggning gäller i högst åtta timmar och sparas i sidans minne. Spärra kontot
+  eller byt dess inloggningsuppgifter för att dra in sessionen.
+- Rapportinnehåll kräver aktuell tilldelning. Fördelare ser metadata om ärenden
+  utan aktiv handläggare. Åtkomstloggen innehåller ärende-ID, kontonamn, åtgärd
+  och tid utan rapporttext. Logg och tilldelningar ligger okrypterade i SQLite.
+  Loggen är åtkomstskyddad i portalen och kan ändras av någon med direkt databasåtkomst.
 - Applikationen skriver inga rapporttexter i normala loggar. Webbläsare, nätverk,
   värd, proxy och säkerhetskopior kan röja identitet eller innehåll.
 - Per port finns en enkel gemensam gräns om 90 POST-försök per minut och fyra

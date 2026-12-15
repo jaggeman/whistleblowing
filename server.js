@@ -327,5 +327,6 @@ function listen(staff, port) {
       console.log((staff ? "staff" : "public") + " " + this.address().port);
     });
 }
+retention.startSchedule(process.env.RETENTION_AUTO_UTC_HOUR);
 listen(false, Number(process.env.PUBLIC_PORT ?? 8080));
 listen(true, Number(process.env.ADMIN_PORT ?? 8081));

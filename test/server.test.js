@@ -76,7 +76,7 @@ test(
       await stop();
       fs.rmSync(cwd, { recursive: true, force: true });
     });
-    async function start() {
+    async function start(retentionHour = "") {
       child = spawn(process.execPath, [require.resolve("../server")], {
         cwd,
         env: {
@@ -84,6 +84,7 @@ test(
           HOST: "127.0.0.1",
           PUBLIC_PORT: "0",
           ADMIN_PORT: "0",
+          RETENTION_AUTO_UTC_HOUR: retentionHour,
         },
         stdio: ["ignore", "pipe", "inherit"],
       });
@@ -408,5 +409,68 @@ test(
       { cwd, encoding: "utf8" },
     );
     assert.deepEqual(JSON.parse(counts), [0, 0, 0]);
+
+    // Move the future test case's deletion date forward in the fixture.
+    const makeDue = (id) =>
+      execFileSync(
+        process.execPath,
+        [
+          "-e",
+          `
+        const vault = require(process.argv[1]);
+        const id = process.argv[2];
+        const db = new (require("node:sqlite").DatabaseSync)("data/cases.sqlite");
+        const row = db.prepare("SELECT payload FROM cases WHERE id=?").get(id);
+        const record = vault.open(id, row.payload);
+        record.status = "closed";
+        record.closure = { purgeOn: process.argv[3], recordedAt: new Date().toISOString() };
+        db.prepare("UPDATE cases SET payload=? WHERE id=?").run(vault.seal(id, record), id);
+      `,
+          require.resolve("../vault"),
+          id,
+          now,
+        ],
+        { cwd, stdio: "pipe" },
+      );
+    const runScheduleAt = (hour, time) =>
+      JSON.parse(
+        execFileSync(
+          process.execPath,
+          [
+            "-e",
+            `
+        const retention = require(process.argv[1]);
+        retention.connect();
+        console.log(JSON.stringify(retention.runScheduled(Number(process.argv[2]), new Date(process.argv[3]))));
+      `,
+            require.resolve("../retention"),
+            String(hour),
+            time,
+          ],
+          { cwd, encoding: "utf8", stdio: "pipe" },
+        ),
+      );
+
+    makeDue(future.id);
+    assert.equal(runScheduleAt(3, now + "T02:59:59Z"), null);
+    assert.equal(JSON.parse(retain("preview")).count, 1);
+    await start("00");
+    await post(portal + "/case", future, 403);
+    await post(portal + "/case", openCase);
+    await stop();
+
+    // A restart in the same UTC day must not delete a newly eligible case.
+    makeDue(openCase.id);
+    await start("00");
+    assert.equal((await post(portal + "/case", openCase)).status, "closed");
+    await stop();
+    const tomorrow = new Date(Date.parse(now) + 86_400_000)
+      .toISOString()
+      .slice(0, 10);
+    assert.deepEqual(runScheduleAt(3, tomorrow + "T03:00:00Z"), {
+      cutoff: tomorrow,
+      deleted: 1,
+    });
+    assert.equal(runScheduleAt(3, tomorrow + "T18:00:00Z"), null);
   },
 );

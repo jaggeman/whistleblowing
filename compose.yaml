@@ -5,6 +5,7 @@ services:
     environment:
       HOST: 0.0.0.0
       ORGANIZATION: ${ORGANIZATION:-Demo}
+      RETENTION_AUTO_UTC_HOUR: "${RETENTION_AUTO_UTC_HOUR:-}"
     volumes:
       - ./secrets:/app/secrets:ro
       - ./data:/app/data

@@ -97,4 +97,16 @@ Deletion removes the case, assignment and access history. The register in `reten
 2. Start this or a later version. The portal removes previously deleted cases before accepting connections. If the current register is unavailable, keep the restored portal offline until it is recovered.
 3. Verify that a deleted fictional case remains inaccessible and that a case that should survive still opens. Review accounts, suspensions and assignments.
 
-Scheduled deletion and selective removal of personal data are pending.
+## Schedule daily deletion
+
+Scheduling starts off. Run a manual preview first to check which cases are due. Then add the following setting to `.env.local` to enable daily deletion.
+
+```dotenv
+RETENTION_AUTO_UTC_HOUR=03
+```
+
+Use a two-digit UTC hour from `00` to `23`. Recreate the service with `docker compose --env-file .env.local up -d --force-recreate`. The job checks the time once a minute. If the service starts after the selected hour, the job runs immediately unless today's run already completed. After a longer outage, overdue cases are handled on the next run. Failed runs retry the next minute.
+
+Scheduled runs use saved deletion dates and require no manual approval value. Logs contain the date and count without case IDs or contents. Keep the separate backup of `retention/` current after each run. To pause, remove the setting or leave it empty and recreate the service. Manual deletion remains available.
+
+Selective removal of personal data is pending.

@@ -187,7 +187,7 @@ function retentionOverview(assigned, today) {
   page("Gallringsöversikt");
   add(
     "p",
-    "Planerade datum för dina ärenden. Driftansvarig kör gallringen.",
+    "Här visas planerade gallringsdatum för dina tilldelade ärenden.",
   );
   const planned = assigned
     .filter((r) => r.purgeOn)

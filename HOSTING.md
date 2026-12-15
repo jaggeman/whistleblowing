@@ -120,4 +120,16 @@ Raderingen tar bort ärendet, dess tilldelning och dess åtkomstlogg. Registret 
 2. Starta den här eller en senare version. Portalen rensar kopior av redan gallrade ärenden innan den tar emot anslutningar. Saknas det aktuella registret, håll den återställda tjänsten avstängd och återställ registret först.
 3. Prova att öppna ett gallrat fiktivt ärende och ett annat testärende som ska finnas kvar. Kontrollera också konton, spärrningar och tilldelningar.
 
-Schemalagd gallring och radering av enstaka personuppgifter finns ännu inte.
+## Schemalagd gallring
+
+Schemat är avstängt från början. Kör först den manuella förhandsgranskningen så att du kan kontrollera vilka ärenden som är klara för gallring. Lägg sedan till följande inställning i `.env.local` för att aktivera daglig gallring.
+
+```dotenv
+RETENTION_AUTO_UTC_HOUR=03
+```
+
+Välj en tvåsiffrig timme mellan `00` och `23` i UTC. Skapa om tjänsten med `docker compose --env-file .env.local up -d --force-recreate` efter ändringen. Jobbet kontrollerar tiden en gång per minut. Om tjänsten startar efter den valda timmen kör jobbet direkt så länge dagens körning inte redan har slutförts. Vid längre avbrott behandlas förfallna ärenden vid nästa körning. Vid fel försöker jobbet igen nästa minut.
+
+Schemat använder sparade gallringsdatum och behöver ingen manuell bekräftelsekod. Loggen visar datum och antal gallrade ärenden utan ärendenummer eller innehåll. Säkerställ att den separata säkerhetskopian av `retention/` uppdateras efter körning. Ta bort inställningen eller lämna den tom och skapa om tjänsten för att pausa schemat. Det manuella kommandot går fortfarande att använda.
+
+Radering av enstaka personuppgifter finns ännu inte.

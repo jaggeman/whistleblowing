@@ -92,7 +92,14 @@ function connect() {
   if (!identity || identity.instance_key !== instanceKey()) {
     throw Error("Deletion register does not match the installation key");
   }
-  transaction(() => bind(identity.id));
+  transaction(() => {
+    bind(identity.id);
+    db.exec(`
+      CREATE TABLE IF NOT EXISTS deletion_register.schedule (
+        slot INTEGER PRIMARY KEY CHECK(slot=1), completed_on TEXT NOT NULL
+      )
+    `);
+  });
 }
 
 function removeCase(id) {
@@ -150,20 +157,78 @@ function preview() {
   };
 }
 
+function deletePlanned({ cutoff, cases }) {
+  const mark = db.prepare(
+    "INSERT OR IGNORE INTO deletion_register.removed VALUES (?, ?)",
+  );
+  for (const { id } of cases) {
+    mark.run(caseHash(id), cutoff);
+    removeCase(id);
+  }
+  return { cutoff, deleted: cases.length };
+}
+
 function apply(expected) {
   return transaction(() => {
-    const { cutoff, approval, cases } = plan(today());
-    if (expected !== approval)
+    const current = plan(today());
+    if (expected !== current.approval)
       throw Error("The deletion plan has changed. Run preview again.");
-    const mark = db.prepare(
-      "INSERT OR IGNORE INTO deletion_register.removed VALUES (?, ?)",
-    );
-    for (const { id } of cases) {
-      mark.run(caseHash(id), cutoff);
-      removeCase(id);
-    }
-    return { cutoff, deleted: cases.length };
+    return deletePlanned(current);
   });
 }
 
-module.exports = { apply, connect, initialize, preview, reconcile };
+function runScheduled(hour, now) {
+  if (now.getUTCHours() < hour) return null;
+  const cutoff = now.toISOString().slice(0, 10);
+  return transaction(() => {
+    const last = db
+      .prepare(
+        "SELECT completed_on FROM deletion_register.schedule WHERE slot=1",
+      )
+      .get();
+    if (last && last.completed_on >= cutoff) return null;
+    const result = deletePlanned(plan(cutoff));
+    db.prepare(
+      `
+      INSERT INTO deletion_register.schedule VALUES (1, ?)
+      ON CONFLICT(slot) DO UPDATE SET completed_on=excluded.completed_on
+    `,
+    ).run(cutoff);
+    return result;
+  });
+}
+
+function startSchedule(value) {
+  if (value === undefined || value === "") return;
+  if (!/^(?:[01][0-9]|2[0-3])$/.test(value)) {
+    throw Error(
+      "RETENTION_AUTO_UTC_HOUR must be empty or a two-digit UTC hour (00–23)",
+    );
+  }
+  const hour = Number(value);
+  let completedOn;
+  function tick() {
+    const now = new Date();
+    const day = now.toISOString().slice(0, 10);
+    if (completedOn === day || now.getUTCHours() < hour) return;
+    try {
+      const result = runScheduled(hour, now);
+      completedOn = day;
+      if (result) console.log("Scheduled retention:", JSON.stringify(result));
+    } catch {
+      console.error("Scheduled retention failed. Retrying in one minute.");
+    }
+  }
+  tick();
+  setInterval(tick, 60_000).unref();
+}
+
+module.exports = {
+  apply,
+  connect,
+  initialize,
+  preview,
+  reconcile,
+  runScheduled,
+  startSchedule,
+};

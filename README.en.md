@@ -31,7 +31,7 @@ If someone has already set up a test instance, ask them for its address and go t
 
 ### 1. Get the code
 
-You need Git, Docker with Compose v2, OpenSSL and a Unix shell such as Terminal on macOS, a Linux shell or WSL on Windows. Start Docker. While this repository is private, cloning it requires GitHub access.
+You need Git, Docker with Compose v2, OpenSSL and a Unix shell. Docker runs the portal in a container, and Compose starts it with the project's settings. On macOS and Linux, use your usual terminal. On Windows, use WSL and run the commands there, not in PowerShell. Start Docker before continuing. This repository is public, so you can clone it without signing in to GitHub.
 
 Open a terminal and run these commands. If you have already downloaded the project, open the project folder in your terminal instead.
 
@@ -62,7 +62,7 @@ Run this in a private terminal in the project folder. Keep the printed password 
 docker compose --env-file .env.local exec portal node staff-cli.js add testlead dispatcher
 ```
 
-Manually add `authenticatorSecret` to an authenticator app as a time-based six-digit code (TOTP). The **testlead** account can assign cases that have no active handler. See the [hosting guide](docs/HOSTING.en.md#handler-accounts) for account management and upgrades.
+The command prints a password and `authenticatorSecret`. Manually add the secret to an authenticator app that supports time-based one-time codes (TOTP). The app then shows a new six-digit code at regular intervals; use that code and the password to sign in. Keep both the password and secret private. The **testlead** account can assign cases that have no active handler. See the [hosting guide](docs/HOSTING.en.md#handler-accounts) for account management and upgrades.
 
 ### 4. Try a case
 

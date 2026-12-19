@@ -31,7 +31,7 @@ Har någon redan installerat portalen åt dig? Be om adressen till testmiljön o
 
 ### 1. Hämta projektet
 
-Du behöver Git, Docker med Compose v2, OpenSSL och en terminal med Unix-skal, exempelvis på macOS, Linux eller i WSL på Windows. Starta Docker. Så länge repot är privat behöver du också GitHub-åtkomst för att hämta koden.
+Du behöver Git, Docker med Compose v2, OpenSSL och en terminal med Unix-skal. Docker kör portalen i en container och Compose startar den med projektets inställningar. På macOS och Linux kan du använda din vanliga terminal. På Windows använder du WSL; kör kommandona där, inte i PowerShell. Starta Docker innan du fortsätter. Repot är publikt och kan hämtas utan GitHub-inloggning.
 
 Öppna terminalen och kör följande kommandon. Om du redan har laddat ned projektet räcker det att öppna terminalen i projektmappen.
 
@@ -62,7 +62,7 @@ Kör kommandot i projektmappen. Använd en privat terminal och håll det utskriv
 docker compose --env-file .env.local exec portal node staff-cli.js add testledare dispatcher
 ```
 
-Lägg till nyckeln `authenticatorSecret` manuellt i en autentiseringsapp som en tidsbaserad sexsiffrig kod (TOTP). Kontot **testledare** har rätt att fördela ärenden som saknar aktiv handläggare. Läs [driftguiden](HOSTING.md#handläggarkonton) för fler konton, spärrning och uppgradering.
+Kommandot skriver ut ett lösenord och `authenticatorSecret`. Lägg till hemligheten manuellt i en autentiseringsapp som stöder tidsbaserade engångskoder (TOTP). Appen visar sedan en ny sexsiffrig kod med jämna mellanrum; den koden och lösenordet används vid inloggning. Förvara både lösenordet och hemligheten privat. Kontot **testledare** har rätt att fördela ärenden som saknar aktiv handläggare. Läs [driftguiden](HOSTING.md#handläggarkonton) för fler konton, spärrning och uppgradering.
 
 ### 4. Prova ett ärende
 

@@ -111,9 +111,10 @@ To run without Docker, use Node.js 24 LTS or later in a fresh checkout.
 ```sh
 npm run setup
 npm test
+node staff-cli.js add testlead dispatcher
 npm start
 ```
 
-Run `node staff-cli.js add testlead dispatcher` locally to create the account. Open the same local addresses. Stop with Ctrl+C. Run one server process per database. Tests use temporary directories and ports.
+Create the account in a private terminal and keep the printed credentials safe. Open the same local addresses after the server starts. Stop with Ctrl+C. Run one server process per database. Tests use temporary directories and ports.
 
 Try both views with fictional data and describe your checks in your pull request. Never attach credentials or real reports. See [code origin](docs/ORIGIN.md) and [license](LICENSE).

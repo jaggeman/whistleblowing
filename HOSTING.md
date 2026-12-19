@@ -80,11 +80,16 @@ och spårning genom hela kedjan. För Caddy betyder det bland annat att kontroll
 docker compose --env-file .env.local ps
 curl -fsS http://127.0.0.1:8080/config
 curl -fsS http://127.0.0.1:8081/config
+docker compose --env-file .env.local exec portal node check-storage.js
 ```
 
 Första svaret ska ha `staff=false` och andra `staff=true`. Prova sedan
 rapportering och svar enligt README. Vid skrivfel, kontrollera att UID/GID
 i filen matchar ägaren av data och nycklar. Gör inte katalogerna publika.
+Det sista kommandot visar databasernas storlek och ledigt utrymme för båda
+datakatalogerna utan att läsa ärendeinnehåll eller nyckeln. Det ger felstatus
+om en fil saknas eller om mindre än 1 GiB är ledigt. Kör det regelbundet och
+följ upp varningar; det är ingen automatisk övervakning eller diskkvot.
 
 - **Backup**. Stoppa först med `docker compose --env-file .env.local down`.
   Säkerhetskopiera hela `data/` till krypterad lagring. Säkerhetskopiera `retention/` separat och håll den kopian aktuell även mellan ordinarie säkerhetskopior. Förvara `secrets/key`

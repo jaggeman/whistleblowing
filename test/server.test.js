@@ -1,7 +1,7 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
-const { spawn, execFileSync } = require("node:child_process");
+const { spawn, spawnSync, execFileSync } = require("node:child_process");
 const { once } = require("node:events");
 const os = require("node:os");
 const path = require("node:path");
@@ -49,6 +49,28 @@ test("retention dates are calendar dates with a clamped two-year limit", () => {
   assert.equal(wb.latestRetentionDate("2025-12-31"), "2027-12-31");
   assert.equal(wb.isCalendarDate("2026-02-29"), false);
   assert.equal(wb.isCalendarDate("2028-02-29"), true);
+});
+test("storage check reports missing files and low free space", () => {
+  const cwd = fs.mkdtempSync(path.join(os.tmpdir(), "wb-storage-"));
+  const check = (minimum) =>
+    spawnSync(process.execPath, [require.resolve("../check-storage")], {
+      cwd,
+      encoding: "utf8",
+      env: { ...process.env, MIN_FREE_MIB: minimum },
+    });
+  try {
+    assert.equal(check("0").status, 1);
+    for (const directory of ["data", "retention", "secrets"])
+      fs.mkdirSync(path.join(cwd, directory));
+    for (const file of ["data/cases.sqlite", "retention/deletions.sqlite", "secrets/key"])
+      fs.writeFileSync(path.join(cwd, file), "test");
+    assert.equal(check("0").status, 0);
+    const warning = check(String(Number.MAX_SAFE_INTEGER));
+    assert.equal(warning.status, 1);
+    assert.match(warning.stderr, /less than .* MiB free/);
+  } finally {
+    fs.rmSync(cwd, { recursive: true, force: true });
+  }
 });
 test("attachment budget rejects an upload without storing it", () => {
   const cwd = fs.mkdtempSync(path.join(os.tmpdir(), "wb-budget-"));

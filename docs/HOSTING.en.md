@@ -61,9 +61,11 @@ Restrict access to the test network with a firewall. Clients must trust the test
 docker compose --env-file .env.local ps
 curl -fsS http://127.0.0.1:8080/config
 curl -fsS http://127.0.0.1:8081/config
+docker compose --env-file .env.local exec portal node check-storage.js
 ```
 
 Look for `"staff":false` on the first port and `"staff":true` on the second. Try a report and a reply. For permission errors, check that UID and GID match the owner of the data and keys. Keep the directories private.
+The final command shows database sizes and free space for both data directories without reading case contents or the encryption key. It exits with an error if a file is missing or less than 1 GiB is free. Run it regularly and investigate warnings; this is not automatic monitoring or a disk quota.
 
 - **Back up.** Stop with `docker compose --env-file .env.local down`. Copy the whole `data/` directory to encrypted storage. Back up `retention/` separately and keep that copy current between regular backups. Store `secrets/key` separately in a restricted vault. Record the Git revision and settings. Restart the service. Losing the original encryption key makes existing cases unreadable.
 - **Test a restore.** Check out the same revision on a separate isolated host. Run `sh init.sh` in the empty installation. Before starting, replace the new encryption key with the saved one and restore the case database. Place the latest deletion register in `retention/` as described below. Check ownership and permissions (700 for directories, 600 for files). Start the service and verify a known fictional case and its messages. Review accounts, suspensions and assignments after restoring. Older backups can reinstate access.

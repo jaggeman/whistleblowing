@@ -126,9 +126,9 @@ test(
       await stop();
       fs.rmSync(cwd, { recursive: true, force: true });
     });
-    async function start(retentionHour = "") {
+    async function start(retentionHour = "", runCwd = cwd) {
       child = spawn(process.execPath, [require.resolve("../server")], {
-        cwd,
+        cwd: runCwd,
         env: {
           ...process.env,
           HOST: "127.0.0.1",
@@ -464,6 +464,7 @@ test(
       title: "Future",
       description: "sample",
     });
+    await post(portal + "/message", { ...future, text: "Backup fixture" });
     await post(staff + "/assign", { token, id: future.id, recipient: "eva" });
     await post(staff + "/close", {
       token,
@@ -518,6 +519,29 @@ test(
     const register = fs.readFileSync(file("retention/deletions.sqlite"));
     assert.ok(!register.includes(auth.id));
     assert.ok(!register.includes(oral.id));
+
+    // Restore the database, current deletion register and original key into a fresh installation.
+    const restoredDir = fs.mkdtempSync(path.join(os.tmpdir(), "wb-restore-"));
+    try {
+      for (const directory of ["data", "retention", "secrets"])
+        fs.mkdirSync(path.join(restoredDir, directory));
+      for (const name of [
+        "data/cases.sqlite",
+        "retention/deletions.sqlite",
+        "secrets/key",
+      ])
+        fs.copyFileSync(file(name), path.join(restoredDir, name));
+      await start("", restoredDir);
+      await post(portal + "/case", auth, 403);
+      await post(portal + "/case", oral, 403);
+      const restored = await post(portal + "/case", future);
+      assert.equal(restored.status, "closed");
+      assert.equal(restored.messages[0].text, "Backup fixture");
+      assert.equal((await post(portal + "/case", openCase)).status, "open");
+    } finally {
+      await stop();
+      fs.rmSync(restoredDir, { recursive: true, force: true });
+    }
 
     // Restore only the old case database, leaving the current deletion register in place.
     fs.writeFileSync(file("data/cases.sqlite"), backup);

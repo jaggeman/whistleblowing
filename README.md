@@ -94,7 +94,7 @@ Stoppa med `docker compose --env-file .env.local down`. Ärendena finns kvar i `
 
 **Kan en uppgift tas bort ur en rapport?** Ja. Den tilldelade handläggaren kan markera text i rubriken, beskrivningen, ett meddelande eller en intern avslutsanteckning och ta bort just den uppgiften. [Så fungerar riktad borttagning](HOSTING.md#ta-bort-en-uppgift-ur-ett-ärende).
 
-**Vilka bilagor kan jag lägga till?** Högst tre PDF-, PNG-, JPEG- eller TXT-filer per ärende, högst 512 KiB per fil. Filnamn och innehåll är tillgängliga för rapportören och den tilldelade handläggaren. Läs om [bilagor och metadata](HOSTING.md#ärendefunktioner).
+**Vilka bilagor kan jag lägga till?** Högst tre PDF-, PNG-, JPEG- eller TXT-filer per ärende, högst 512 KiB per fil. Det finns också en [gemensam gräns för bilagedata](HOSTING.md#konfiguration). Filnamn och innehåll är tillgängliga för rapportören och den tilldelade handläggaren. Läs om [bilagor och metadata](HOSTING.md#ärendefunktioner).
 
 ## Planerad utveckling
 

@@ -50,6 +50,34 @@ test("retention dates are calendar dates with a clamped two-year limit", () => {
   assert.equal(wb.isCalendarDate("2026-02-29"), false);
   assert.equal(wb.isCalendarDate("2028-02-29"), true);
 });
+test("attachment budget rejects an upload without storing it", () => {
+  const cwd = fs.mkdtempSync(path.join(os.tmpdir(), "wb-budget-"));
+  try {
+    execFileSync(process.execPath, [require.resolve("../setup")], { cwd });
+    execFileSync(
+      process.execPath,
+      [
+        "-e",
+        `const assert = require("node:assert/strict");
+         const workflow = require(process.argv[1]);
+         const { db } = require(process.argv[2]);
+         const record = (letter) => ({ id: letter.repeat(24), status: "open" });
+         const body = { name: "test.txt", data: Buffer.from("x").toString("base64") };
+         workflow.upload(record("a"), body, false);
+         workflow.upload(record("b"), body, false);
+         assert.throws(() => workflow.upload(record("c"), body, false),
+           (error) => error.status === 507);
+         assert.equal(db.prepare("SELECT COUNT(*) AS count FROM case_files").get().count, 2);
+         db.close();`,
+        require.resolve("../case-workflow"),
+        require.resolve("../staff"),
+      ],
+      { cwd, env: { ...process.env, ATTACHMENT_BUDGET_BYTES: "75" } },
+    );
+  } finally {
+    fs.rmSync(cwd, { recursive: true, force: true });
+  }
+});
 test(
   "submit, isolate, exchange messages, close and restart",
   { timeout: 15000 },

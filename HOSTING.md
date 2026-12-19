@@ -33,6 +33,10 @@ ADMIN_PORT=8081
 ```
 
 Ändra med `docker compose --env-file .env.local up -d --build`.
+Exemplen nedan och adresserna i README använder standardportarna 8080 och 8081.
+Om du väljer andra portar, ändra portnumren i SSH-tunneln, Caddy-exemplet,
+kontrollkommandona och webbadresserna. I SSH-tunnelns `-L`-rader är porten
+efter den sista kolonen porten på testservern.
 Om Docker rapporterar "all predefined address pools have been fully subnetted",
 välj ett ledigt subnät som inte överlappar nät på värden, i Docker eller i VPN.
 Kopiera `compose.subnet.example.yaml` till `compose.override.yaml`, anpassa
@@ -50,7 +54,7 @@ ssh -N -o ExitOnForwardFailure=yes \
   -L 127.0.0.1:8081:127.0.0.1:8081 drift@testserver
 ```
 
-Öppna adresserna i README lokalt. Behåll handläggarporten 8081 privat.
+Öppna adresserna i README lokalt, med dina valda portar. Behåll handläggarporten privat.
 För ett separat test av HTTPS i ett avgränsat nät kan en Caddy-instans på
 värden använda följande Caddyfile med ett internt DNS-namn.
 

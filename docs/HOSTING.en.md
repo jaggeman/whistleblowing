@@ -28,7 +28,7 @@ PUBLIC_PORT=8080
 ADMIN_PORT=8081
 ```
 
-Apply changes with `docker compose --env-file .env.local up -d --build`. Use the selected host ports in the instructions below.
+Apply changes with `docker compose --env-file .env.local up -d --build`. The examples below and the quick-start URLs use the default ports 8080 and 8081. If you choose other ports, update the SSH tunnel, Caddy example, check commands and URLs. In each SSH `-L` line, the port after the final colon is the port on the test server.
 
 If Docker reports “all predefined address pools have been fully subnetted”, copy `compose.subnet.example.yaml` to `compose.override.yaml`. Choose an unused subnet that does not overlap your host, Docker networks or VPN. Edit the subnet and retry. Leave other projects' networks intact.
 
@@ -42,7 +42,7 @@ ssh -N -o ExitOnForwardFailure=yes \
   -L 127.0.0.1:8081:127.0.0.1:8081 operator@testserver
 ```
 
-Leave the tunnel open and use the local addresses in the quick start. Keep port 8081 private. To test HTTPS on a restricted network, a Caddy instance on the host can use this Caddyfile with an internal DNS name.
+Leave the tunnel open and use the local addresses in the quick start with your chosen ports. Keep the handler port private. To test HTTPS on a restricted network, a Caddy instance on the host can use this Caddyfile with an internal DNS name.
 
 ```caddyfile
 report.test {

@@ -111,9 +111,10 @@ Med Node.js 24 LTS eller senare kan du köra utan Docker. Öppna en ny arbetskop
 ```sh
 npm run setup
 npm test
+node staff-cli.js add testledare dispatcher
 npm start
 ```
 
-Kör `node staff-cli.js add testledare dispatcher` lokalt för att skapa kontot. Använd samma lokala adresser som ovan. Avsluta med Ctrl+C. Kör bara en serverprocess per databas. Testerna använder egna tillfälliga kataloger och portar.
+Skapa kontot i en privat terminal och förvara de utskrivna inloggningsuppgifterna säkert. Använd samma lokala adresser som ovan när servern har startat. Avsluta med Ctrl+C. Kör bara en serverprocess per databas. Testerna använder egna tillfälliga kataloger och portar.
 
 Prova båda vyerna med fiktiva data och beskriv testet i din pull request. Bifoga aldrig egna nycklar eller verkliga rapporter. Läs om [kodens ursprung](docs/ORIGIN.md) och [licensen](LICENSE).

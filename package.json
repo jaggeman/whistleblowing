@@ -8,6 +8,7 @@
   },
   "scripts": {
     "setup": "node setup.js",
+    "check-storage": "node check-storage.js",
     "start": "node server.js",
     "test": "node --test"
   }

@@ -94,7 +94,7 @@ Run `docker compose --env-file .env.local down` to stop. Cases remain in `data/`
 
 **Can individual information be removed?** Yes. The assigned handler can select text in the title, description, a message or an internal closure note and remove it. See [targeted removal](docs/HOSTING.en.md#remove-information-from-a-case).
 
-**Which files can I attach?** Up to three PDF, PNG, JPEG or TXT files per case and 512 KiB per file. The reporter and the assigned handler can access the filenames and contents. See [attachments and metadata](docs/HOSTING.en.md#case-features).
+**Which files can I attach?** Up to three PDF, PNG, JPEG or TXT files per case and 512 KiB per file. A [shared attachment budget](docs/HOSTING.en.md#configuration) also applies. The reporter and the assigned handler can access the filenames and contents. See [attachments and metadata](docs/HOSTING.en.md#case-features).
 
 ## Roadmap
 

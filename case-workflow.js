@@ -17,6 +17,9 @@ const publicOralPaths = ["/meeting-answer", "/protocol-review"];
 const filePaths = ["/file-upload", "/file-download"];
 const fileLimit = 512 * 1024;
 const fileBodyLimit = Math.ceil(fileLimit / 3) * 4 + 4096;
+const attachmentBudget = Number(process.env.ATTACHMENT_BUDGET_BYTES ?? 64 * 1024 * 1024);
+if (!Number.isSafeInteger(attachmentBudget) || attachmentBudget < 1)
+  throw Error("ATTACHMENT_BUDGET_BYTES must be a positive integer");
 
 function changeOralReport(path, record, body, staff) {
   check(record.type === "oral" && record.status !== "closed", 409);
@@ -143,6 +146,10 @@ function upload(record, body, staff) {
     at: new Date().toISOString(),
   });
   const payload = vault.seal("file-data:" + record.id + ":" + id, encoded);
+  const { used } = db
+    .prepare("SELECT COALESCE(SUM(length(payload)), 0) AS used FROM case_files")
+    .get();
+  check(used + payload.length <= attachmentBudget, 507);
   db.prepare("INSERT INTO case_files VALUES (?, ?, ?, ?)").run(
     record.id,
     id,

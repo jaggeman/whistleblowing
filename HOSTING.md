@@ -30,9 +30,14 @@ läggas på egna rader i samma fil.
 ORGANIZATION="Exempel AB"
 PUBLIC_PORT=8080
 ADMIN_PORT=8081
+ATTACHMENT_BUDGET_BYTES=67108864
 ```
 
 Ändra med `docker compose --env-file .env.local up -d --build`.
+Bilagegränsen gäller summan av krypterade filinnehåll i databasen (64 MiB som standard).
+När gränsen nås avvisas nya bilagor med HTTP 507. Om du sänker gränsen under
+befintlig användning kan inga fler bilagor läggas till förrän utrymme frigörs
+genom gallring. Detta begränsar inte storleken på ärenden, text eller logg.
 Exemplen nedan och adresserna i README använder standardportarna 8080 och 8081.
 Om du väljer andra portar, ändra portnumren i SSH-tunneln, Caddy-exemplet,
 kontrollkommandona och webbadresserna. I SSH-tunnelns `-L`-rader är porten

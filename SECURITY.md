@@ -18,11 +18,12 @@ garanti om anonymitet. Ta inte emot riktiga visselblåsarärenden här.
   och tid utan rapporttext. Logg och tilldelningar ligger okrypterade i SQLite.
   Loggen är åtkomstskyddad i portalen och kan ändras av någon med direkt databasåtkomst.
 - Bilagor lagras krypterade och hämtas som filer. Portalen skannar inte bilagor efter skadlig kod och tar inte bort metadata. Använd en avskild miljö även när du granskar testfiler.
+  Krypterade bilagedata har en gemensam gräns på 64 MiB per installation som standard.
 - Applikationen skriver inga rapporttexter i normala loggar. Webbläsare, nätverk,
   värd, proxy och säkerhetskopior kan röja identitet eller innehåll.
 - Per port finns en enkel gemensam gräns om 90 POST-försök per minut och fyra
   samtidiga anrop. Andra kan förbruka hela kvoten. Varje tråd tillåter 200 meddelanden.
-  Diskkvot saknas. Driftansvarig väljer [manuell eller schemalagd gallring](HOSTING.md#gallra-ärenden). Återläsning kräver det senaste gallringsregistret.
+  Fullständig diskkvot saknas; ärenden, text och åtkomstlogg kan fortfarande växa. Driftansvarig väljer [manuell eller schemalagd gallring](HOSTING.md#gallra-ärenden). Återläsning kräver det senaste gallringsregistret.
 - Före verklig drift behövs bland annat en hotmodell, integritetsbedömning,
   oberoende granskning, åtkomstkontroll, gallring, skydd mot missbruk, verifierad
   återställning samt en genomgång av organisationens rutiner och tillämpliga krav.

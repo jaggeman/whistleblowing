@@ -40,6 +40,7 @@ async function run(fn) {
         413: "Filen är för stor eller tom.",
         415: "Filformatet stöds inte.",
         429: "För många försök. Vänta en minut.",
+        507: "Utrymmet för bilagor är fullt. Kontakta driftansvarig.",
         400: "Kontrollera alla fält.",
       }[e.status] || "Något gick fel. Kontrollera anslutningen.";
   } finally {

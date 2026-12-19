@@ -26,9 +26,11 @@ The one-time command `sh init.sh` creates `data/`, `secrets/`, `retention/` and 
 ORGANIZATION="Example Ltd"
 PUBLIC_PORT=8080
 ADMIN_PORT=8081
+ATTACHMENT_BUDGET_BYTES=67108864
 ```
 
 Apply changes with `docker compose --env-file .env.local up -d --build`. The examples below and the quick-start URLs use the default ports 8080 and 8081. If you choose other ports, update the SSH tunnel, Caddy example, check commands and URLs. In each SSH `-L` line, the port after the final colon is the port on the test server.
+The attachment budget applies to the combined encrypted file payloads in the database (64 MiB by default). New uploads return HTTP 507 when the budget is reached. If you lower the budget below current usage, uploads remain blocked until deletion frees space. This does not limit case text or audit records.
 
 If Docker reports “all predefined address pools have been fully subnetted”, copy `compose.subnet.example.yaml` to `compose.override.yaml`. Choose an unused subnet that does not overlap your host, Docker networks or VPN. Edit the subnet and retry. Leave other projects' networks intact.
 
